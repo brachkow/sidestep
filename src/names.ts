@@ -104,13 +104,17 @@ const randomItem = <T>(items: readonly T[]): T => items[Math.floor(Math.random()
 
 const withPrefix = (prefix: string, words: string): string => (prefix === '' ? words : `${prefix}-${words}`);
 
-export const generateName = (existing: ReadonlySet<string>, prefix = ''): string => {
+export type GeneratedName = { name: string; shortName: string };
+
+export const generateName = (existing: ReadonlySet<string>, prefix = ''): GeneratedName => {
   for (let attempt = 0; attempt < 100; attempt += 1) {
-    const name = withPrefix(prefix, `${randomItem(ADJECTIVES)}-${randomItem(NOUNS)}`);
-    if (!existing.has(name)) return name;
+    const shortName = `${randomItem(ADJECTIVES)}-${randomItem(NOUNS)}`;
+    const name = withPrefix(prefix, shortName);
+    if (!existing.has(name)) return { name, shortName };
   }
   for (let suffix = 2; ; suffix += 1) {
-    const name = withPrefix(prefix, `${randomItem(ADJECTIVES)}-${randomItem(NOUNS)}-${suffix}`);
-    if (!existing.has(name)) return name;
+    const shortName = `${randomItem(ADJECTIVES)}-${randomItem(NOUNS)}-${suffix}`;
+    const name = withPrefix(prefix, shortName);
+    if (!existing.has(name)) return { name, shortName };
   }
 };

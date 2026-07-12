@@ -1,5 +1,6 @@
 import { faker } from '@faker-js/faker';
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,8 +14,12 @@ const TSX = fileURLToPath(new URL('../node_modules/.bin/tsx', import.meta.url));
 let home: string;
 let root: string;
 
-const runCli = (args: string[], cwd: string) =>
-  execa(TSX, [CLI, ...args], { cwd, reject: false, env: { SIDESTEP_HOME: home } });
+const runCli = (args: string[], cwd: string, extraEnv: Record<string, string> = {}) =>
+  execa(TSX, [CLI, ...args], {
+    cwd,
+    reject: false,
+    env: { SIDESTEP_HOME: home, HERDR_ENV: '', HERDR_WORKSPACE_ID: '', HERDR_SOCKET_PATH: '', ...extraEnv },
+  });
 
 beforeEach(async () => {
   home = await realpath(await mkdtemp(join(tmpdir(), 'sidestep-cli-home-')));
@@ -53,6 +58,61 @@ describe('sidestep create', () => {
 
     expect(nested.exitCode).toBe(1);
     expect(nested.stderr).toContain('sidestep instance');
+  });
+});
+
+describe('sidestep create in a herdr tab', () => {
+  it('opens a new focused tab named after the clone, cd-ed into it', async () => {
+    const received: string[] = [];
+    const socketPath = join(home, 'herdr.sock');
+    const server = createServer((socket) => {
+      socket.on('data', (chunk) => {
+        for (const line of chunk.toString().split('\n')) {
+          if (line.trim() === '') continue;
+          received.push(line);
+          const request = JSON.parse(line) as { id: string };
+          socket.write(`${JSON.stringify({ id: request.id, result: {} })}\n`);
+        }
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(socketPath, resolve));
+
+    try {
+      const { stdout, stderr, exitCode } = await runCli(['create'], root, {
+        HERDR_ENV: '1',
+        HERDR_WORKSPACE_ID: 'wA',
+        HERDR_SOCKET_PATH: socketPath,
+      });
+      const instancePath = stdout.trim().split('\n').at(-1)!;
+      const instanceName = instancePath.split('/').at(-1)!;
+
+      expect(exitCode).toBe(0);
+      expect(stderr).not.toContain('Could not open herdr tab');
+      const request = JSON.parse(received[0]!) as {
+        method: string;
+        params: { workspace_id: string; label: string; cwd: string; focus: boolean };
+      };
+      expect(request.method).toBe('tab.create');
+      expect(request.params.workspace_id).toBe('wA');
+      expect(request.params.label).toMatch(/^[a-z]+-[a-z]+$/);
+      expect(request.params.cwd).toBe(instancePath);
+      expect(request.params.focus).toBe(true);
+      expect(instanceName).toBe(`${basename(root).toLowerCase()}-${request.params.label}`);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  it('warns but succeeds when the herdr socket is unreachable', async () => {
+    const { stdout, stderr, exitCode } = await runCli(['create'], root, {
+      HERDR_ENV: '1',
+      HERDR_WORKSPACE_ID: 'wA',
+      HERDR_SOCKET_PATH: join(home, 'missing.sock'),
+    });
+
+    expect(exitCode).toBe(0);
+    expect(stderr).toContain('Could not open herdr tab');
+    expect(stdout.trim().split('\n').at(-1)).toMatch(new RegExp(`^${home}/`));
   });
 });
 

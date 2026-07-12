@@ -1,4 +1,5 @@
 import { createInstance } from '../create.js';
+import { isInsideHerdr, openHerdrTab } from '../herdr.js';
 import { openShell } from '../shell.js';
 
 export const createCommand = async (branch?: string): Promise<void> => {
@@ -9,7 +10,9 @@ export const createCommand = async (branch?: string): Promise<void> => {
       console.error(`${failed.length} setup step(s) failed — instance kept, fix manually.`);
     }
     console.log(result.path);
-    if (process.stdout.isTTY) await openShell(result.path);
+    const openedTab = isInsideHerdr() ? await openHerdrTab(result.shortName, result.path) : false;
+    if (isInsideHerdr() && !openedTab) console.error('Could not open herdr tab.');
+    if (!openedTab && process.stdout.isTTY) await openShell(result.path);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;

@@ -14,6 +14,7 @@ export type CreateOptions = {
 
 export type CreateResult = {
   name: string;
+  shortName: string;
   path: string;
   branchCreated: boolean;
   setupResults: SetupResult[];
@@ -26,7 +27,7 @@ export const createInstance = async (root: string, options: CreateOptions = {}):
   }
   await mkdir(sidestepHome(), { recursive: true });
   const existing = new Set((await listInstances()).map((instance) => instance.name));
-  const name = generateName(existing, await projectName(root));
+  const { name, shortName } = generateName(existing, await projectName(root));
   const path = join(sidestepHome(), name);
   log(`Copying project → ${path}`);
   await copyProject(root, path);
@@ -45,5 +46,5 @@ export const createInstance = async (root: string, options: CreateOptions = {}):
   }
   const steps = await detectSetupSteps(path);
   const setupResults = await runSetupSteps(steps, path, log);
-  return { name, path, branchCreated, setupResults };
+  return { name, shortName, path, branchCreated, setupResults };
 };
