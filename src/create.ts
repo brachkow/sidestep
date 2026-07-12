@@ -1,0 +1,49 @@
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { copyProject } from './copy.js';
+import { detectSetupSteps, runSetupSteps, type SetupResult } from './discovery.js';
+import { createBranch } from './git.js';
+import { isInsideInstance, listInstances, sidestepHome } from './instances.js';
+import { generateName } from './names.js';
+import { projectName } from './project-name.js';
+
+export type CreateOptions = {
+  branch?: string;
+  log?: (line: string) => void;
+};
+
+export type CreateResult = {
+  name: string;
+  path: string;
+  branchCreated: boolean;
+  setupResults: SetupResult[];
+};
+
+export const createInstance = async (root: string, options: CreateOptions = {}): Promise<CreateResult> => {
+  const log = options.log ?? ((line: string) => console.error(line));
+  if (isInsideInstance(root)) {
+    throw new Error('Refusing to create an instance from inside a sidestep instance.');
+  }
+  await mkdir(sidestepHome(), { recursive: true });
+  const existing = new Set((await listInstances()).map((instance) => instance.name));
+  const name = generateName(existing, await projectName(root));
+  const path = join(sidestepHome(), name);
+  log(`Copying project → ${path}`);
+  await copyProject(root, path);
+  let branchCreated = false;
+  if (options.branch) {
+    try {
+      branchCreated = await createBranch(path, options.branch);
+      const report = branchCreated
+        ? `Created and checked out branch "${options.branch}"`
+        : `Skipped branch "${options.branch}" — not a git repository`;
+      log(report);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      log(`✗ branch "${options.branch}" failed: ${message}`);
+    }
+  }
+  const steps = await detectSetupSteps(path);
+  const setupResults = await runSetupSteps(steps, path, log);
+  return { name, path, branchCreated, setupResults };
+};

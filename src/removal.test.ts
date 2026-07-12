@@ -1,0 +1,81 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execa } from 'execa';
+import trash from 'trash';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Instance } from './instances.js';
+import { removeInstance } from './removal.js';
+
+vi.mock('trash', () => ({ default: vi.fn(async () => undefined) }));
+
+let dir: string;
+
+const instanceFor = (path: string): Instance => ({ name: 'brave-otter', path, createdAt: new Date() });
+
+const initGitRepo = async (cwd: string) => {
+  await execa('git', ['init'], { cwd });
+  await writeFile(join(cwd, 'tracked.txt'), 'committed content');
+  await execa('git', ['add', '.'], { cwd });
+  await execa(
+    'git',
+    ['-c', 'user.email=test@example.com', '-c', 'user.name=Test', 'commit', '-m', 'init', '--no-gpg-sign'],
+    { cwd },
+  );
+};
+
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'sidestep-removal-'));
+  vi.mocked(trash).mockClear();
+});
+
+afterEach(async () => {
+  await rm(dir, { recursive: true, force: true });
+});
+
+describe('removeInstance', () => {
+  it('moves a non-git instance to the trash', async () => {
+    const outcome = await removeInstance(instanceFor(dir));
+
+    expect(outcome).toBe('removed');
+    expect(trash).toHaveBeenCalledWith(dir);
+  });
+
+  it('moves a clean git instance to the trash', async () => {
+    await initGitRepo(dir);
+
+    const outcome = await removeInstance(instanceFor(dir));
+
+    expect(outcome).toBe('removed');
+    expect(trash).toHaveBeenCalledWith(dir);
+  });
+
+  it('refuses a git instance with uncommitted changes', async () => {
+    await initGitRepo(dir);
+    await writeFile(join(dir, 'tracked.txt'), 'modified content');
+
+    const outcome = await removeInstance(instanceFor(dir));
+
+    expect(outcome).toBe('dirty');
+    expect(trash).not.toHaveBeenCalled();
+  });
+
+  it('refuses a git instance with untracked files', async () => {
+    await initGitRepo(dir);
+    await writeFile(join(dir, 'untracked.txt'), 'new file');
+
+    const outcome = await removeInstance(instanceFor(dir));
+
+    expect(outcome).toBe('dirty');
+  });
+
+  it('removes a dirty instance when forced', async () => {
+    await initGitRepo(dir);
+    await writeFile(join(dir, 'untracked.txt'), 'new file');
+
+    const outcome = await removeInstance(instanceFor(dir), { force: true });
+
+    expect(outcome).toBe('removed');
+    expect(trash).toHaveBeenCalledWith(dir);
+  });
+});

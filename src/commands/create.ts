@@ -1,0 +1,17 @@
+import { createInstance } from '../create.js';
+import { openShell } from '../shell.js';
+
+export const createCommand = async (branch?: string): Promise<void> => {
+  try {
+    const result = await createInstance(process.cwd(), { branch });
+    const failed = result.setupResults.filter((setupResult) => !setupResult.ok);
+    if (failed.length > 0) {
+      console.error(`${failed.length} setup step(s) failed — instance kept, fix manually.`);
+    }
+    console.log(result.path);
+    if (process.stdout.isTTY) await openShell(result.path);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  }
+};

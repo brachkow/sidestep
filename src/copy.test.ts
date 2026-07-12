@@ -1,0 +1,74 @@
+import { faker } from '@faker-js/faker';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { copyProject } from './copy.js';
+import { fileExists } from './fs.js';
+
+let root: string;
+let destination: string;
+
+const addFile = async (relativePath: string) => {
+  await mkdir(join(root, relativePath, '..'), { recursive: true });
+  await writeFile(join(root, relativePath), faker.lorem.sentence());
+};
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'sidestep-copy-'));
+  destination = join(root, '.sidestep', 'brave-otter');
+});
+
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true });
+});
+
+describe('copyProject', () => {
+  it('copies regular files', async () => {
+    await addFile('index.ts');
+    await addFile(join('src', 'main.ts'));
+
+    await copyProject(root, destination);
+
+    expect(await fileExists(join(destination, 'index.ts'))).toBe(true);
+    expect(await fileExists(join(destination, 'src', 'main.ts'))).toBe(true);
+  });
+
+  it('copies dotfiles and the .git directory', async () => {
+    await addFile('.env');
+    await addFile(join('.git', 'HEAD'));
+
+    await copyProject(root, destination);
+
+    expect(await fileExists(join(destination, '.env'))).toBe(true);
+    expect(await fileExists(join(destination, '.git', 'HEAD'))).toBe(true);
+  });
+
+  it('skips node_modules at the top level', async () => {
+    await addFile(join('node_modules', 'pkg', 'index.js'));
+
+    await copyProject(root, destination);
+
+    expect(await fileExists(join(destination, 'node_modules'))).toBe(false);
+  });
+
+  it('skips nested node_modules', async () => {
+    await addFile(join('packages', 'app', 'node_modules', 'pkg', 'index.js'));
+    await addFile(join('packages', 'app', 'index.ts'));
+
+    await copyProject(root, destination);
+
+    expect(await fileExists(join(destination, 'packages', 'app', 'index.ts'))).toBe(true);
+    expect(await fileExists(join(destination, 'packages', 'app', 'node_modules'))).toBe(false);
+  });
+
+  it('never copies the .sidestep directory itself', async () => {
+    await addFile(join('.sidestep', 'existing-instance', 'file.txt'));
+    await addFile('index.ts');
+
+    await copyProject(root, destination);
+
+    expect(await fileExists(join(destination, '.sidestep'))).toBe(false);
+    expect(await fileExists(join(destination, 'index.ts'))).toBe(true);
+  });
+});
