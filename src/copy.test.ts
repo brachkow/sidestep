@@ -1,5 +1,5 @@
 import { faker } from '@faker-js/faker';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, mkdir, readlink, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -70,5 +70,47 @@ describe('copyProject', () => {
 
     expect(await fileExists(join(destination, '.sidestep'))).toBe(false);
     expect(await fileExists(join(destination, 'index.ts'))).toBe(true);
+  });
+
+  it('copies empty directories', async () => {
+    await mkdir(join(root, 'empty'));
+
+    await copyProject(root, destination);
+
+    expect((await lstat(join(destination, 'empty'))).isDirectory()).toBe(true);
+  });
+
+  it('recreates symlinks instead of copying their targets', async () => {
+    await addFile('index.ts');
+    await symlink('index.ts', join(root, 'link.ts'));
+
+    await copyProject(root, destination);
+
+    expect((await lstat(join(destination, 'link.ts'))).isSymbolicLink()).toBe(true);
+    expect(await readlink(join(destination, 'link.ts'))).toBe('index.ts');
+  });
+
+  it('returns the number of copied files, excluding skipped directories', async () => {
+    await addFile('index.ts');
+    await addFile(join('src', 'main.ts'));
+    await addFile(join('node_modules', 'pkg', 'index.js'));
+
+    expect(await copyProject(root, destination)).toBe(2);
+  });
+
+  it('reports progress from zero to the total file count', async () => {
+    await addFile('index.ts');
+    await addFile(join('src', 'main.ts'));
+    await addFile(join('src', 'other.ts'));
+    const calls: Array<[number, number]> = [];
+
+    await copyProject(root, destination, (copied, total) => calls.push([copied, total]));
+
+    expect(calls).toEqual([
+      [0, 3],
+      [1, 3],
+      [2, 3],
+      [3, 3],
+    ]);
   });
 });

@@ -102,6 +102,25 @@ describe('createInstance', () => {
     expect(result.setupResults).toEqual([]);
   });
 
+  it('logs the copied file count and elapsed time', async () => {
+    const logs: string[] = [];
+
+    await createInstance(root, { log: (line) => logs.push(line) });
+
+    expect(logs).toContainEqual(expect.stringMatching(/^Copied 1 file in \d+(\.\d+)?(ms|s)$/));
+  });
+
+  it('reports copy progress through the onCopyProgress callback', async () => {
+    const calls: Array<[number, number]> = [];
+
+    await createInstance(root, { ...quiet, onCopyProgress: (copied, total) => calls.push([copied, total]) });
+
+    expect(calls).toEqual([
+      [0, 1],
+      [1, 1],
+    ]);
+  });
+
   it('creates and checks out the given branch inside the copy', async () => {
     await initGitRepo(root);
 

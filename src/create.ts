@@ -1,8 +1,9 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { kebabCase } from 'es-toolkit/compat';
-import { copyProject } from './copy.js';
+import { copyProject, type CopyProgress } from './copy.js';
 import { detectSetupSteps, runSetupSteps, type SetupResult } from './discovery.js';
+import { formatDuration } from './duration.js';
 import { addWorktree, createBranch, isGitRepo } from './git.js';
 import { isInsideInstance, listInstances, sidestepHome } from './instances.js';
 import { generateName } from './names.js';
@@ -12,6 +13,7 @@ export type CreateOptions = {
   branch?: string;
   worktree?: boolean;
   log?: (line: string) => void;
+  onCopyProgress?: CopyProgress;
 };
 
 export type CreateResult = {
@@ -27,9 +29,13 @@ const copyWithBranch = async (
   path: string,
   branch: string | undefined,
   log: (line: string) => void,
+  onProgress?: CopyProgress,
 ): Promise<boolean> => {
   log(`Copying project → ${path}`);
-  await copyProject(root, path);
+  const started = performance.now();
+  const fileCount = await copyProject(root, path, onProgress);
+  const files = fileCount === 1 ? 'file' : 'files';
+  log(`Copied ${fileCount} ${files} in ${formatDuration(performance.now() - started)}`);
   if (!branch) return false;
   try {
     const branchCreated = await createBranch(path, branch);
@@ -72,7 +78,7 @@ export const createInstance = async (root: string, options: CreateOptions = {}):
   const path = join(sidestepHome(), name);
   const branchCreated = options.worktree
     ? await worktreeWithBranch(root, path, branch ?? shortName, log)
-    : await copyWithBranch(root, path, branch, log);
+    : await copyWithBranch(root, path, branch, log, options.onCopyProgress);
   const steps = await detectSetupSteps(path);
   const setupResults = await runSetupSteps(steps, path, log);
   return { name, shortName, path, branchCreated, setupResults };
