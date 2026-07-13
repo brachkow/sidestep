@@ -23,6 +23,7 @@
   "dependencies": {
     "commander": "^15.0.0",
     "dayjs": "^1.11.21",
+    "es-toolkit": "^1.49.0",
     "execa": "^9.6.1",
     "ink": "^7.1.0",
     "react": "^19.2.7",

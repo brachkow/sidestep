@@ -102,19 +102,25 @@ const NOUNS = [
 
 const randomItem = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)]!;
 
-const withPrefix = (prefix: string, words: string): string => (prefix === '' ? words : `${prefix}-${words}`);
+const joinParts = (...parts: string[]): string => parts.filter((part) => part !== '').join('-');
 
 export type GeneratedName = { name: string; shortName: string };
 
-export const generateName = (existing: ReadonlySet<string>, prefix = ''): GeneratedName => {
+export type GenerateNameOptions = {
+  prefix?: string;
+  base?: string;
+};
+
+export const generateName = (existing: ReadonlySet<string>, options: GenerateNameOptions = {}): GeneratedName => {
+  const { prefix = '', base = '' } = options;
   for (let attempt = 0; attempt < 100; attempt += 1) {
-    const shortName = `${randomItem(ADJECTIVES)}-${randomItem(NOUNS)}`;
-    const name = withPrefix(prefix, shortName);
+    const shortName = joinParts(base, `${randomItem(ADJECTIVES)}-${randomItem(NOUNS)}`);
+    const name = joinParts(prefix, shortName);
     if (!existing.has(name)) return { name, shortName };
   }
   for (let suffix = 2; ; suffix += 1) {
-    const shortName = `${randomItem(ADJECTIVES)}-${randomItem(NOUNS)}-${suffix}`;
-    const name = withPrefix(prefix, shortName);
+    const shortName = joinParts(base, `${randomItem(ADJECTIVES)}-${randomItem(NOUNS)}-${suffix}`);
+    const name = joinParts(prefix, shortName);
     if (!existing.has(name)) return { name, shortName };
   }
 };

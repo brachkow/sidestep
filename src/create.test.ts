@@ -12,18 +12,37 @@ let root: string;
 
 const quiet = { log: () => {} };
 
-const initGitRepo = async (cwd: string) => {
-  await execa('git', ['init'], { cwd });
+const commit = async (cwd: string, message: string) => {
   await execa('git', ['add', '.'], { cwd });
   await execa(
     'git',
-    ['-c', 'user.email=test@example.com', '-c', 'user.name=Test', 'commit', '-m', 'init', '--no-gpg-sign'],
+    [
+      '-c',
+      'user.email=test@example.com',
+      '-c',
+      'user.name=Test',
+      'commit',
+      '-m',
+      message,
+      '--no-gpg-sign',
+      '--allow-empty',
+    ],
     { cwd },
   );
 };
 
+const initGitRepo = async (cwd: string, defaultBranch = 'main') => {
+  await execa('git', ['init', '-b', defaultBranch], { cwd });
+  await commit(cwd, 'init');
+};
+
 const currentBranch = async (cwd: string): Promise<string> => {
   const { stdout } = await execa('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd });
+  return stdout.trim();
+};
+
+const revParse = async (cwd: string, ref: string): Promise<string> => {
+  const { stdout } = await execa('git', ['rev-parse', ref], { cwd });
   return stdout.trim();
 };
 
@@ -108,12 +127,61 @@ describe('createInstance', () => {
     expect(await fileExists(join(result.path, 'index.ts'))).toBe(true);
   });
 
-  it('keeps the instance when the branch name is invalid', async () => {
+  it('keeps the instance when the branch already exists', async () => {
     await initGitRepo(root);
 
-    const result = await createInstance(root, { ...quiet, branch: 'not..valid' });
+    const result = await createInstance(root, { ...quiet, branch: 'main' });
 
     expect(result.branchCreated).toBe(false);
     expect(await fileExists(join(result.path, 'index.ts'))).toBe(true);
+  });
+
+  it('creates the branch from main even when another branch is checked out', async () => {
+    await initGitRepo(root);
+    await execa('git', ['switch', '-c', 'feature'], { cwd: root });
+    await commit(root, 'feature work');
+
+    const result = await createInstance(root, { ...quiet, branch: 'my-fix' });
+
+    expect(await currentBranch(result.path)).toBe('my-fix');
+    expect(await revParse(result.path, 'my-fix')).toBe(await revParse(result.path, 'main'));
+    expect(await revParse(result.path, 'my-fix')).not.toBe(await revParse(result.path, 'feature'));
+  });
+
+  it('falls back to master when there is no main', async () => {
+    await initGitRepo(root, 'master');
+    await execa('git', ['switch', '-c', 'feature'], { cwd: root });
+    await commit(root, 'feature work');
+
+    const result = await createInstance(root, { ...quiet, branch: 'my-fix' });
+
+    expect(await revParse(result.path, 'my-fix')).toBe(await revParse(result.path, 'master'));
+  });
+
+  it('branches from the current HEAD when neither main nor master exists', async () => {
+    await initGitRepo(root, 'develop');
+    await commit(root, 'more work');
+    const headBefore = await revParse(root, 'HEAD');
+
+    const result = await createInstance(root, { ...quiet, branch: 'my-fix' });
+
+    expect(await revParse(result.path, 'my-fix')).toBe(headBefore);
+  });
+
+  it('normalizes the branch name to lowercase kebab case', async () => {
+    await initGitRepo(root);
+
+    const result = await createInstance(root, { ...quiet, branch: 'Fix Login' });
+
+    expect(await currentBranch(result.path)).toBe('fix-login');
+  });
+
+  it('uses the normalized branch name in the copy name with a random postfix', async () => {
+    await initGitRepo(root);
+
+    const result = await createInstance(root, { ...quiet, branch: 'Fix Login' });
+
+    expect(result.shortName).toMatch(/^fix-login-[a-z]+-[a-z]+$/);
+    expect(result.name).toBe(`${basename(root).toLowerCase()}-${result.shortName}`);
   });
 });

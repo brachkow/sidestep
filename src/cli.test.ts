@@ -50,6 +50,14 @@ describe('sidestep create', () => {
     expect(lastLine).toMatch(new RegExp(`^${home}/${basename(root).toLowerCase()}-[a-z]+-[a-z]+$`));
   });
 
+  it('names the copy after the normalized branch argument plus a random postfix', async () => {
+    const { stdout, exitCode } = await runCli(['create', 'My-Feature'], root);
+    const instanceName = stdout.trim().split('\n').at(-1)!.split('/').at(-1)!;
+
+    expect(exitCode).toBe(0);
+    expect(instanceName).toMatch(new RegExp(`^${basename(root).toLowerCase()}-my-feature-[a-z]+-[a-z]+$`));
+  });
+
   it('refuses to run from inside an instance', async () => {
     const { stdout } = await runCli(['create'], root);
     const instancePath = stdout.trim().split('\n').at(-1)!;
