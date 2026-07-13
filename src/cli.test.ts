@@ -58,6 +58,30 @@ describe('sidestep create', () => {
     expect(instanceName).toMatch(new RegExp(`^${basename(root).toLowerCase()}-my-feature-[a-z]+-[a-z]+$`));
   });
 
+  it('creates a git worktree with --worktree', async () => {
+    await execa('git', ['init', '-b', 'main'], { cwd: root });
+    await execa('git', ['add', '.'], { cwd: root });
+    await execa(
+      'git',
+      ['-c', 'user.email=test@example.com', '-c', 'user.name=Test', 'commit', '-m', 'init', '--no-gpg-sign'],
+      { cwd: root },
+    );
+
+    const { stdout, exitCode } = await runCli(['create', '--worktree'], root);
+    const instancePath = stdout.trim().split('\n').at(-1)!;
+
+    expect(exitCode).toBe(0);
+    const list = await execa('git', ['worktree', 'list'], { cwd: root });
+    expect(list.stdout).toContain(instancePath);
+  });
+
+  it('rejects --worktree outside a git repository', async () => {
+    const result = await runCli(['create', '--worktree'], root);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain('requires a git repository');
+  });
+
   it('refuses to run from inside an instance', async () => {
     const { stdout } = await runCli(['create'], root);
     const instancePath = stdout.trim().split('\n').at(-1)!;

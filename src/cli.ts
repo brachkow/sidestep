@@ -15,6 +15,7 @@ program
   .command('create', { isDefault: true })
   .description('Copy the project into .sidestep/<random-name> and run setup (default command)')
   .argument('[branch]', 'branch to create and check out inside the copy')
+  .option('-w, --worktree', 'use a git worktree instead of a full copy')
   .action(createCommand);
 
 program

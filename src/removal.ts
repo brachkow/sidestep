@@ -1,5 +1,5 @@
 import trash from 'trash';
-import { hasUncommittedChanges } from './git.js';
+import { hasUncommittedChanges, pruneWorktrees, worktreeParent } from './git.js';
 import type { Instance } from './instances.js';
 
 export type RemoveOutcome = 'removed' | 'dirty';
@@ -10,6 +10,8 @@ export type RemoveOptions = {
 
 export const removeInstance = async (instance: Instance, options: RemoveOptions = {}): Promise<RemoveOutcome> => {
   if (!options.force && (await hasUncommittedChanges(instance.path))) return 'dirty';
+  const parentRepo = await worktreeParent(instance.path);
   await trash(instance.path);
+  if (parentRepo) await pruneWorktrees(parentRepo);
   return 'removed';
 };

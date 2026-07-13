@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execa } from 'execa';
@@ -77,5 +77,35 @@ describe('removeInstance', () => {
 
     expect(outcome).toBe('removed');
     expect(trash).toHaveBeenCalledWith(dir);
+  });
+});
+
+describe('removeInstance on a worktree instance', () => {
+  const worktreeFixture = async () => {
+    const repo = join(dir, 'repo');
+    const worktree = join(dir, 'wt');
+    await mkdir(repo);
+    await initGitRepo(repo);
+    await execa('git', ['worktree', 'add', '-b', 'wt-branch', worktree], { cwd: repo });
+    return worktree;
+  };
+
+  it('moves a clean worktree to the trash', async () => {
+    const worktree = await worktreeFixture();
+
+    const outcome = await removeInstance(instanceFor(worktree));
+
+    expect(outcome).toBe('removed');
+    expect(trash).toHaveBeenCalledWith(worktree);
+  });
+
+  it('refuses a worktree with uncommitted changes', async () => {
+    const worktree = await worktreeFixture();
+    await writeFile(join(worktree, 'tracked.txt'), 'modified content');
+
+    const outcome = await removeInstance(instanceFor(worktree));
+
+    expect(outcome).toBe('dirty');
+    expect(trash).not.toHaveBeenCalled();
   });
 });

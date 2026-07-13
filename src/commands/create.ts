@@ -2,9 +2,9 @@ import { createInstance } from '../create.js';
 import { isInsideHerdr, openHerdrTab } from '../herdr.js';
 import { openShell } from '../shell.js';
 
-export const createCommand = async (branch?: string): Promise<void> => {
+export const createCommand = async (branch: string | undefined, options: { worktree?: boolean }): Promise<void> => {
   try {
-    const result = await createInstance(process.cwd(), { branch });
+    const result = await createInstance(process.cwd(), { branch, worktree: options.worktree });
     const failed = result.setupResults.filter((setupResult) => !setupResult.ok);
     if (failed.length > 0) {
       console.error(`${failed.length} setup step(s) failed — instance kept, fix manually.`);

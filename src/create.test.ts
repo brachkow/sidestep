@@ -1,5 +1,5 @@
 import { faker } from '@faker-js/faker';
-import { mkdtemp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { execa } from 'execa';
@@ -183,5 +183,40 @@ describe('createInstance', () => {
 
     expect(result.shortName).toMatch(/^fix-login-[a-z]+-[a-z]+$/);
     expect(result.name).toBe(`${basename(root).toLowerCase()}-${result.shortName}`);
+  });
+
+  it('creates a git worktree when the worktree option is set', async () => {
+    await initGitRepo(root);
+
+    const result = await createInstance(root, { ...quiet, worktree: true });
+
+    expect((await stat(join(result.path, '.git'))).isFile()).toBe(true);
+    expect(await fileExists(join(result.path, 'index.ts'))).toBe(true);
+    const { stdout } = await execa('git', ['worktree', 'list'], { cwd: root });
+    expect(stdout).toContain(result.path);
+  });
+
+  it('names the worktree branch after the short name when no branch is given', async () => {
+    await initGitRepo(root);
+
+    const result = await createInstance(root, { ...quiet, worktree: true });
+
+    expect(await currentBranch(result.path)).toBe(result.shortName);
+  });
+
+  it('creates the worktree on the normalized branch from main', async () => {
+    await initGitRepo(root);
+    await execa('git', ['switch', '-c', 'feature'], { cwd: root });
+    await commit(root, 'feature work');
+
+    const result = await createInstance(root, { ...quiet, worktree: true, branch: 'Fix Login' });
+
+    expect(result.branchCreated).toBe(true);
+    expect(await currentBranch(result.path)).toBe('fix-login');
+    expect(await revParse(result.path, 'fix-login')).toBe(await revParse(result.path, 'main'));
+  });
+
+  it('refuses the worktree option outside a git repository', async () => {
+    await expect(createInstance(root, { ...quiet, worktree: true })).rejects.toThrow(/requires a git repository/);
   });
 });
