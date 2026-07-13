@@ -1,0 +1,37 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+`sidestep` is a CLI that copies the current project into `~/.sidestep/<project>-<random-name>` (or creates a git worktree with `-w`) so agents can work on isolated full copies. Commands: `create` (default), `list`, `remove`, `clean`.
+
+## Commands
+
+- `pnpm dev` — run the CLI from source (`tsx src/cli.ts`), e.g. `pnpm dev list`
+- `pnpm test` — run all tests (vitest)
+- `pnpm vitest run src/create.test.ts` — run a single test file
+- `pnpm typecheck` — type check (`tsc --noEmit`)
+- `pnpm build` — bundle with tsup into `dist/`
+- `pnpm install:local` — build and install globally from this checkout
+
+Node 24+ and pnpm are required (managed via `mise.toml`).
+
+## Architecture
+
+Three layers, strictly separated:
+
+- **Core logic** (`src/*.ts`) — pure, testable functions that take explicit inputs (a `root` dir, an `Instance`, a `log` callback) and never touch `process.cwd()`, `console`, or exit codes. `create.ts` orchestrates: name generation (`names.ts` + `project-name.ts`) → copy (`copy.ts`) or worktree (`git.ts`) → branch checkout → setup-step discovery and execution (`discovery.ts`). `removal.ts` moves instances to Trash (via `trash`, never deletes) and prunes worktrees. `instances.ts` owns the sidestep home directory (`~/.sidestep`, overridable with `SIDESTEP_HOME`).
+- **Command adapters** (`src/commands/*.ts`) — thin wrappers wired into commander in `cli.ts`. Only they read `process.cwd()`, write to `console`, and set `process.exitCode`. Convention: results go to stdout, progress/errors to stderr (so `$(sidestep create)` yields just the path).
+- **Interactive UI** (`src/ui/`) — Ink/React components. `InstanceList.tsx` receives `listInstances`/`removeInstance` results and callbacks as props, keeping it renderable in tests via `ink-testing-library`.
+
+Cross-cutting details worth knowing:
+
+- Worktree vs copy: a copy is a plain `cp` (skipping `node_modules` and `.sidestep`) with an optional branch created inside it; a worktree is created via `git worktree add` and detected later by `.git` being a file (`git.ts:worktreeParent`), which triggers `git worktree prune` on removal.
+- Branches are kebab-cased and created from `main`/`master` when one exists, else from HEAD.
+- `herdr.ts` integrates with the herdr terminal: when `HERDR_*` env vars are present, `create` opens a new tab over a JSON-RPC unix socket instead of spawning a shell (`shell.ts`).
+- `createInstance` refuses to run from inside an instance (`isInsideInstance`).
+
+## Tests
+
+Co-located `*.test.ts(x)` next to sources. They are black-box and integration-flavored: real temp dirs (`mkdtemp`), real `git` commands, `SIDESTEP_HOME` pointed at a temp dir in `beforeEach` and cleaned in `afterEach`. Silence core-logic logging with a `{ log: () => {} }` option. Test data comes from `@faker-js/faker`; structure is Arrange/Act/Assert.
