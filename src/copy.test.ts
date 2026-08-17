@@ -98,6 +98,16 @@ describe('copyProject', () => {
     expect(await copyProject(root, destination)).toBe(2);
   });
 
+  it('copies more files than the copy concurrency allows at once', async () => {
+    const names = Array.from({ length: 50 }, (_, index) => `file-${index}.ts`);
+    for (const name of names) await addFile(join('src', name));
+
+    const copied = await copyProject(root, destination);
+
+    expect(copied).toBe(50);
+    expect(await Promise.all(names.map((name) => fileExists(join(destination, 'src', name))))).not.toContain(false);
+  });
+
   it('reports progress from zero to the total file count', async () => {
     await addFile('index.ts');
     await addFile(join('src', 'main.ts'));
