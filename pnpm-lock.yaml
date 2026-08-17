@@ -20,6 +20,9 @@ importers:
       execa:
         specifier: ^9.6.1
         version: 9.6.1
+      ignore:
+        specifier: ^7.0.6
+        version: 7.0.6
       ink:
         specifier: ^7.1.0
         version: 7.1.0(@types/react@19.2.17)(react@19.2.7)

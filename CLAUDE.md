@@ -27,7 +27,8 @@ Three layers, strictly separated:
 
 Cross-cutting details worth knowing:
 
-- Worktree vs copy: a copy walks the tree (skipping `node_modules` and `.sidestep`) and copies files through a bounded worker pool (`copy.ts`, 16 at a time — roughly 2.5x a sequential copy) with an optional branch created inside it; a worktree is created via `git worktree add` and detected later by `.git` being a file (`git.ts:worktreeParent`), which triggers `git worktree prune` on removal.
+- Worktree vs copy: a copy walks the tree and copies files through a bounded worker pool (`copy.ts`, 16 at a time — roughly 2.5x a sequential copy) with an optional branch created inside it; a worktree is created via `git worktree add` and detected later by `.git` being a file (`git.ts:worktreeParent`), which triggers `git worktree prune` on removal.
+- What a copy skips comes from `ignore.ts`: a project-level `.sidestepignore` (gitignore syntax, matched with the `ignore` package) when present, otherwise `DEFAULT_IGNORE` — dependency dirs, `.sidestep`, and common build outputs. A project's own file replaces the defaults rather than extending them, and ignored directories are never descended into, so negations inside them do not apply.
 - Branches are kebab-cased and created from `main`/`master` when one exists, else from HEAD. With no branch argument, a copy gets a branch named after its short name — unless the source repo has uncommitted or untracked files, in which case the copy stays on the current branch so the dirty work is kept.
 - `herdr.ts` integrates with the herdr terminal: when `HERDR_*` env vars are present, `create` opens a new workspace over a JSON-RPC unix socket instead of spawning a shell (`shell.ts`).
 - `createInstance` refuses to run from inside an instance (`isInsideInstance`).

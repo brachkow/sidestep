@@ -1,8 +1,7 @@
 import { copyFile, mkdir, readdir, readlink, symlink } from 'node:fs/promises';
-import { join } from 'node:path';
-import { SIDESTEP_DIR } from './instances.js';
+import { join, relative } from 'node:path';
+import { type IgnoreMatcher, loadIgnoreMatcher } from './ignore.js';
 
-const DEPENDENCY_DIRS = new Set(['node_modules']);
 const COPY_CONCURRENCY = 16;
 
 export type CopyProgress = (copied: number, total: number) => void;
@@ -11,24 +10,24 @@ type FileTask = { source: string; destination: string; isSymlink: boolean };
 
 type CopyPlan = { directories: string[]; files: FileTask[] };
 
-const shouldSkip = (name: string, topLevel: boolean): boolean =>
-  DEPENDENCY_DIRS.has(name) || (topLevel && name === SIDESTEP_DIR);
+type Walk = { root: string; plan: CopyPlan; ignores: IgnoreMatcher };
 
-const collectEntries = async (source: string, destination: string, plan: CopyPlan, topLevel = false): Promise<void> => {
+const collectEntries = async (walk: Walk, source: string, destination: string): Promise<void> => {
   const entries = await readdir(source, { withFileTypes: true });
   const subdirectories: Array<[string, string]> = [];
   for (const entry of entries) {
-    if (shouldSkip(entry.name, topLevel)) continue;
     const sourcePath = join(source, entry.name);
+    const isDirectory = entry.isDirectory();
+    if (walk.ignores(relative(walk.root, sourcePath), isDirectory)) continue;
     const destinationPath = join(destination, entry.name);
-    if (entry.isDirectory()) {
-      plan.directories.push(destinationPath);
+    if (isDirectory) {
+      walk.plan.directories.push(destinationPath);
       subdirectories.push([sourcePath, destinationPath]);
       continue;
     }
-    plan.files.push({ source: sourcePath, destination: destinationPath, isSymlink: entry.isSymbolicLink() });
+    walk.plan.files.push({ source: sourcePath, destination: destinationPath, isSymlink: entry.isSymbolicLink() });
   }
-  await Promise.all(subdirectories.map(([from, to]) => collectEntries(from, to, plan)));
+  await Promise.all(subdirectories.map(([from, to]) => collectEntries(walk, from, to)));
 };
 
 const copyFileTask = async (file: FileTask): Promise<void> => {
@@ -41,7 +40,8 @@ const copyFileTask = async (file: FileTask): Promise<void> => {
 
 export const copyProject = async (root: string, destination: string, onProgress?: CopyProgress): Promise<number> => {
   const plan: CopyPlan = { directories: [destination], files: [] };
-  await collectEntries(root, destination, plan, true);
+  const ignores = await loadIgnoreMatcher(root);
+  await collectEntries({ root, plan, ignores }, root, destination);
   for (const directory of plan.directories) {
     await mkdir(directory, { recursive: true });
   }

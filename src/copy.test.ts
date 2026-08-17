@@ -62,6 +62,31 @@ describe('copyProject', () => {
     expect(await fileExists(join(destination, 'packages', 'app', 'node_modules'))).toBe(false);
   });
 
+  it('skips build outputs by default', async () => {
+    await addFile(join('dist', 'bundle.js'));
+    await addFile(join('.next', 'build-manifest.json'));
+    await addFile(join('coverage', 'index.html'));
+    await addFile('index.ts');
+
+    await copyProject(root, destination);
+
+    expect(await fileExists(join(destination, 'dist'))).toBe(false);
+    expect(await fileExists(join(destination, '.next'))).toBe(false);
+    expect(await fileExists(join(destination, 'coverage'))).toBe(false);
+    expect(await fileExists(join(destination, 'index.ts'))).toBe(true);
+  });
+
+  it('replaces the defaults with the patterns from .sidestepignore', async () => {
+    await writeFile(join(root, '.sidestepignore'), 'secrets/\n');
+    await addFile(join('secrets', 'token.txt'));
+    await addFile(join('dist', 'bundle.js'));
+
+    await copyProject(root, destination);
+
+    expect(await fileExists(join(destination, 'secrets'))).toBe(false);
+    expect(await fileExists(join(destination, 'dist', 'bundle.js'))).toBe(true);
+  });
+
   it('never copies the .sidestep directory itself', async () => {
     await addFile(join('.sidestep', 'existing-instance', 'file.txt'));
     await addFile('index.ts');
