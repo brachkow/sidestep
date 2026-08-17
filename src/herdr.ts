@@ -10,8 +10,7 @@ type HerdrRequest = {
   params: Record<string, unknown>;
 };
 
-export const isInsideHerdr = (): boolean =>
-  Boolean(process.env.HERDR_ENV && process.env.HERDR_WORKSPACE_ID && process.env.HERDR_SOCKET_PATH);
+export const isInsideHerdr = (): boolean => Boolean(process.env.HERDR_ENV && process.env.HERDR_SOCKET_PATH);
 
 const sendRequest = (socketPath: string, request: HerdrRequest): Promise<boolean> =>
   new Promise((resolve) => {
@@ -45,13 +44,12 @@ const sendRequest = (socketPath: string, request: HerdrRequest): Promise<boolean
     });
   });
 
-export const openHerdrTab = async (label: string, cwd: string): Promise<boolean> => {
+export const openHerdrWorkspace = async (label: string, cwd: string): Promise<boolean> => {
   const socketPath = process.env.HERDR_SOCKET_PATH;
-  const workspaceId = process.env.HERDR_WORKSPACE_ID;
-  if (!socketPath || !workspaceId) return false;
+  if (!socketPath) return false;
   return sendRequest(socketPath, {
-    id: 'sidestep-tab-create',
-    method: 'tab.create',
-    params: { workspace_id: workspaceId, label, cwd, focus: true },
+    id: 'sidestep-workspace-create',
+    method: 'workspace.create',
+    params: { label, cwd, focus: true },
   });
 };

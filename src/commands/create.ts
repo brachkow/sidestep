@@ -1,5 +1,5 @@
 import { createInstance } from '../create.js';
-import { isInsideHerdr, openHerdrTab } from '../herdr.js';
+import { isInsideHerdr, openHerdrWorkspace } from '../herdr.js';
 import { createProgressBar } from '../progress.js';
 import { openShell } from '../shell.js';
 
@@ -16,9 +16,9 @@ export const createCommand = async (branch: string | undefined, options: { workt
       console.error(`${failed.length} setup step(s) failed — instance kept, fix manually.`);
     }
     console.log(result.path);
-    const openedTab = isInsideHerdr() ? await openHerdrTab(result.shortName, result.path) : false;
-    if (isInsideHerdr() && !openedTab) console.error('Could not open herdr tab.');
-    if (!openedTab && process.stdout.isTTY) await openShell(result.path);
+    const openedWorkspace = isInsideHerdr() ? await openHerdrWorkspace(result.shortName, result.path) : false;
+    if (isInsideHerdr() && !openedWorkspace) console.error('Could not open herdr workspace.');
+    if (!openedWorkspace && process.stdout.isTTY) await openShell(result.path);
   } catch (error) {
     progressBar?.clear();
     console.error(error instanceof Error ? error.message : String(error));

@@ -93,8 +93,8 @@ describe('sidestep create', () => {
   });
 });
 
-describe('sidestep create in a herdr tab', () => {
-  it('opens a new focused tab named after the clone, cd-ed into it', async () => {
+describe('sidestep create in a herdr pane', () => {
+  it('opens a new focused workspace named after the clone, cd-ed into it', async () => {
     const received: string[] = [];
     const socketPath = join(home, 'herdr.sock');
     const server = createServer((socket) => {
@@ -119,13 +119,12 @@ describe('sidestep create in a herdr tab', () => {
       const instanceName = instancePath.split('/').at(-1)!;
 
       expect(exitCode).toBe(0);
-      expect(stderr).not.toContain('Could not open herdr tab');
+      expect(stderr).not.toContain('Could not open herdr workspace');
       const request = JSON.parse(received[0]!) as {
         method: string;
-        params: { workspace_id: string; label: string; cwd: string; focus: boolean };
+        params: { label: string; cwd: string; focus: boolean };
       };
-      expect(request.method).toBe('tab.create');
-      expect(request.params.workspace_id).toBe('wA');
+      expect(request.method).toBe('workspace.create');
       expect(request.params.label).toMatch(/^[a-z]+-[a-z]+$/);
       expect(request.params.cwd).toBe(instancePath);
       expect(request.params.focus).toBe(true);
@@ -143,7 +142,7 @@ describe('sidestep create in a herdr tab', () => {
     });
 
     expect(exitCode).toBe(0);
-    expect(stderr).toContain('Could not open herdr tab');
+    expect(stderr).toContain('Could not open herdr workspace');
     expect(stdout.trim().split('\n').at(-1)).toMatch(new RegExp(`^${home}/`));
   });
 });

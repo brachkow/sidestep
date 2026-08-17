@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { isInsideHerdr, openHerdrTab } from './herdr.js';
+import { isInsideHerdr, openHerdrWorkspace } from './herdr.js';
 
 let dir: string;
 let socketPath: string;
@@ -42,29 +42,28 @@ afterEach(async () => {
 });
 
 describe('isInsideHerdr', () => {
-  it('detects a herdr tab from the environment', () => {
+  it('detects a herdr pane from the environment', () => {
     expect(isInsideHerdr()).toBe(true);
   });
 
-  it.each(['HERDR_ENV', 'HERDR_WORKSPACE_ID', 'HERDR_SOCKET_PATH'])('requires %s', (variable) => {
+  it.each(['HERDR_ENV', 'HERDR_SOCKET_PATH'])('requires %s', (variable) => {
     delete process.env[variable];
 
     expect(isInsideHerdr()).toBe(false);
   });
 });
 
-describe('openHerdrTab', () => {
-  it('sends a focused tab.create request for the workspace with label and cwd', async () => {
+describe('openHerdrWorkspace', () => {
+  it('sends a focused workspace.create request with label and cwd', async () => {
     const received = await startServer((request) => ({ id: request.id, result: {} }));
 
-    await openHerdrTab('brave-otter', '/instances/app-brave-otter');
+    await openHerdrWorkspace('brave-otter', '/instances/app-brave-otter');
 
     const request = JSON.parse(received[0]!) as {
       method: string;
-      params: { workspace_id: string; label: string; cwd: string; focus: boolean };
+      params: { label: string; cwd: string; focus: boolean };
     };
-    expect(request.method).toBe('tab.create');
-    expect(request.params.workspace_id).toBe('wA');
+    expect(request.method).toBe('workspace.create');
     expect(request.params.label).toBe('brave-otter');
     expect(request.params.cwd).toBe('/instances/app-brave-otter');
     expect(request.params.focus).toBe(true);
@@ -73,22 +72,22 @@ describe('openHerdrTab', () => {
   it('resolves true on a result response', async () => {
     await startServer((request) => ({ id: request.id, result: {} }));
 
-    expect(await openHerdrTab('brave-otter', '/instances/app-brave-otter')).toBe(true);
+    expect(await openHerdrWorkspace('brave-otter', '/instances/app-brave-otter')).toBe(true);
   });
 
   it('resolves false on an error response', async () => {
-    await startServer((request) => ({ id: request.id, error: { message: 'no such workspace' } }));
+    await startServer((request) => ({ id: request.id, error: { message: 'invalid cwd' } }));
 
-    expect(await openHerdrTab('brave-otter', '/instances/app-brave-otter')).toBe(false);
+    expect(await openHerdrWorkspace('brave-otter', '/instances/app-brave-otter')).toBe(false);
   });
 
   it('resolves false when the socket does not exist', async () => {
-    expect(await openHerdrTab('brave-otter', '/instances/app-brave-otter')).toBe(false);
+    expect(await openHerdrWorkspace('brave-otter', '/instances/app-brave-otter')).toBe(false);
   });
 
   it('resolves false when the server never responds', async () => {
     await startServer(() => null);
 
-    expect(await openHerdrTab('brave-otter', '/instances/app-brave-otter')).toBe(false);
+    expect(await openHerdrWorkspace('brave-otter', '/instances/app-brave-otter')).toBe(false);
   });
 });

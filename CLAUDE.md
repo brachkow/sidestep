@@ -29,7 +29,7 @@ Cross-cutting details worth knowing:
 
 - Worktree vs copy: a copy is a plain `cp` (skipping `node_modules` and `.sidestep`) with an optional branch created inside it; a worktree is created via `git worktree add` and detected later by `.git` being a file (`git.ts:worktreeParent`), which triggers `git worktree prune` on removal.
 - Branches are kebab-cased and created from `main`/`master` when one exists, else from HEAD.
-- `herdr.ts` integrates with the herdr terminal: when `HERDR_*` env vars are present, `create` opens a new tab over a JSON-RPC unix socket instead of spawning a shell (`shell.ts`).
+- `herdr.ts` integrates with the herdr terminal: when `HERDR_*` env vars are present, `create` opens a new workspace over a JSON-RPC unix socket instead of spawning a shell (`shell.ts`).
 - `createInstance` refuses to run from inside an instance (`isInsideInstance`).
 
 ## Tests
