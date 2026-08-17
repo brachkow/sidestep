@@ -4,7 +4,7 @@ import { kebabCase } from 'es-toolkit/compat';
 import { copyProject, type CopyProgress } from './copy.js';
 import { detectSetupSteps, runSetupSteps, type SetupResult } from './discovery.js';
 import { formatDuration } from './duration.js';
-import { addWorktree, createBranch, isGitRepo } from './git.js';
+import { addWorktree, createBranch, hasUncommittedChanges, isGitRepo } from './git.js';
 import { isInsideInstance, listInstances, sidestepHome } from './instances.js';
 import { generateName } from './names.js';
 import { projectName } from './project-name.js';
@@ -63,6 +63,21 @@ const worktreeWithBranch = async (
   return true;
 };
 
+const resolveCopyBranch = async (
+  root: string,
+  branch: string | undefined,
+  fallback: string,
+  log: (line: string) => void,
+): Promise<string | undefined> => {
+  if (branch) return branch;
+  if (!(await isGitRepo(root))) return undefined;
+  if (await hasUncommittedChanges(root)) {
+    log('Uncommitted changes — keeping the current branch');
+    return undefined;
+  }
+  return fallback;
+};
+
 export const createInstance = async (root: string, options: CreateOptions = {}): Promise<CreateResult> => {
   const log = options.log ?? ((line: string) => console.error(line));
   const branch = options.branch ? kebabCase(options.branch) : undefined;
@@ -78,7 +93,13 @@ export const createInstance = async (root: string, options: CreateOptions = {}):
   const path = join(sidestepHome(), name);
   const branchCreated = options.worktree
     ? await worktreeWithBranch(root, path, branch ?? shortName, log)
-    : await copyWithBranch(root, path, branch, log, options.onCopyProgress);
+    : await copyWithBranch(
+        root,
+        path,
+        await resolveCopyBranch(root, branch, shortName, log),
+        log,
+        options.onCopyProgress,
+      );
   const steps = await detectSetupSteps(path);
   const setupResults = await runSetupSteps(steps, path, log);
   return { name, shortName, path, branchCreated, setupResults };

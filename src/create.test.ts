@@ -204,6 +204,55 @@ describe('createInstance', () => {
     expect(result.name).toBe(`${basename(root).toLowerCase()}-${result.shortName}`);
   });
 
+  it('checks out a branch named after the short name when no branch is given', async () => {
+    await initGitRepo(root);
+
+    const result = await createInstance(root, quiet);
+
+    expect(result.branchCreated).toBe(true);
+    expect(await currentBranch(result.path)).toBe(result.shortName);
+  });
+
+  it('branches the default branch from main when another branch is checked out', async () => {
+    await initGitRepo(root);
+    await execa('git', ['switch', '-c', 'feature'], { cwd: root });
+    await commit(root, 'feature work');
+
+    const result = await createInstance(root, quiet);
+
+    expect(await revParse(result.path, result.shortName)).toBe(await revParse(result.path, 'main'));
+  });
+
+  it('keeps the current branch when the project has uncommitted changes', async () => {
+    await initGitRepo(root);
+    await writeFile(join(root, 'index.ts'), faker.lorem.sentence());
+
+    const result = await createInstance(root, quiet);
+
+    expect(result.branchCreated).toBe(false);
+    expect(await currentBranch(result.path)).toBe('main');
+  });
+
+  it('keeps the current branch when the project has untracked files', async () => {
+    await initGitRepo(root);
+    await writeFile(join(root, 'notes.md'), faker.lorem.sentence());
+
+    const result = await createInstance(root, quiet);
+
+    expect(result.branchCreated).toBe(false);
+    expect(await currentBranch(result.path)).toBe('main');
+  });
+
+  it('creates the named branch even when the project has uncommitted changes', async () => {
+    await initGitRepo(root);
+    await writeFile(join(root, 'index.ts'), faker.lorem.sentence());
+
+    const result = await createInstance(root, { ...quiet, branch: 'my-feature' });
+
+    expect(result.branchCreated).toBe(true);
+    expect(await currentBranch(result.path)).toBe('my-feature');
+  });
+
   it('creates a git worktree when the worktree option is set', async () => {
     await initGitRepo(root);
 
