@@ -33,8 +33,9 @@ program
 
 program
   .command('clean')
-  .description('Remove all instances')
+  .description('Show what would be removed, then remove all instances after confirmation')
   .option('-f, --force', 'remove even with uncommitted changes')
+  .option('-y, --yes', 'skip the confirmation prompt')
   .action(cleanCommand);
 
 await program.parseAsync();

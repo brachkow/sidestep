@@ -93,6 +93,21 @@ describe('sidestep create', () => {
   });
 });
 
+describe('sidestep clean', () => {
+  it('reports what it would remove and keeps everything without confirmation', async () => {
+    const { stdout } = await runCli(['create'], root);
+    const instancePath = stdout.trim().split('\n').at(-1)!;
+    const instanceName = instancePath.split('/').at(-1)!;
+
+    const { stderr, exitCode } = await runCli(['clean'], root);
+
+    expect(exitCode).toBe(0);
+    expect(stderr).toContain(`Would move "${instanceName}" to Trash.`);
+    expect(stderr).toContain('Aborted');
+    expect(await fileExists(instancePath)).toBe(true);
+  });
+});
+
 describe('sidestep create in a herdr pane', () => {
   it('opens a new focused workspace named after the clone, cd-ed into it', async () => {
     const received: string[] = [];

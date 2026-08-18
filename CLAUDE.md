@@ -32,6 +32,7 @@ Cross-cutting details worth knowing:
 - Branches are kebab-cased and created from `main`/`master` when one exists, else from HEAD. With no branch argument, a copy gets a branch named after its short name — unless the source repo has uncommitted or untracked files, in which case the copy stays on the current branch so the dirty work is kept.
 - `herdr.ts` integrates with the herdr terminal: when `HERDR_*` env vars are present, `create` opens a new workspace over a JSON-RPC unix socket instead of spawning a shell (`shell.ts`).
 - `createInstance` refuses to run from inside an instance (`isInsideInstance`).
+- `clean` is dry-run first: `previewRemoval` classifies every instance, the plan goes to stderr, and only then does `confirm` (`commands/confirm.ts`) ask. Without a TTY — or on Ctrl+D — the answer is no, so `--yes` is required for scripted runs.
 
 ## Tests
 

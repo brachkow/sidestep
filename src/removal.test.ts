@@ -5,7 +5,7 @@ import { execa } from 'execa';
 import trash from 'trash';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Instance } from './instances.js';
-import { removeInstance } from './removal.js';
+import { previewRemoval, removeInstance } from './removal.js';
 
 vi.mock('trash', () => ({ default: vi.fn(async () => undefined) }));
 
@@ -77,6 +77,31 @@ describe('removeInstance', () => {
 
     expect(outcome).toBe('removed');
     expect(trash).toHaveBeenCalledWith(dir);
+  });
+});
+
+describe('previewRemoval', () => {
+  it('reports a clean instance as removable without touching it', async () => {
+    await initGitRepo(dir);
+
+    const outcome = await previewRemoval(instanceFor(dir));
+
+    expect(outcome).toBe('removed');
+    expect(trash).not.toHaveBeenCalled();
+  });
+
+  it('reports a dirty instance as dirty', async () => {
+    await initGitRepo(dir);
+    await writeFile(join(dir, 'untracked.txt'), 'new file');
+
+    expect(await previewRemoval(instanceFor(dir))).toBe('dirty');
+  });
+
+  it('reports a dirty instance as removable when forced', async () => {
+    await initGitRepo(dir);
+    await writeFile(join(dir, 'untracked.txt'), 'new file');
+
+    expect(await previewRemoval(instanceFor(dir), { force: true })).toBe('removed');
   });
 });
 
