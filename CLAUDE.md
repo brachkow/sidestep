@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-`sidestep` is a CLI that copies the current project into `~/.sidestep/<project>-<random-name>` (or creates a git worktree with `-w`) so agents can work on isolated full copies. Commands: `create` (default), `list`, `remove`, `clean`.
+`sidestep` is a CLI that copies the current project into `~/.sidestep/<project>-<random-name>` (or creates a git worktree with `-w`) so agents can work on isolated full copies. Commands: `create` (default), `list`, `remove`, `clean`, `shrink`.
 
 ## Commands
 
@@ -32,6 +32,7 @@ Cross-cutting details worth knowing:
 - Branches are kebab-cased and created from `main`/`master` when one exists, else from HEAD. With no branch argument, a copy gets a branch named after its short name — unless the source repo has uncommitted or untracked files, in which case the copy stays on the current branch so the dirty work is kept.
 - `herdr.ts` integrates with the herdr terminal: when `HERDR_*` env vars are present, `create` opens a new workspace over a JSON-RPC unix socket instead of spawning a shell (`shell.ts`).
 - `createInstance` refuses to run from inside an instance (`isInsideInstance`).
+- `shrink.ts` reclaims disk without deleting instances: it walks every instance for `SHRINK_DIRS` (`node_modules`, `.wrangler`), never descending into a match or into `.git`, sizes them with one `du -sk`, and hands the whole list to `trash` in a single call.
 - `clean` never removes anything unprompted: `previewRemoval` classifies every instance, then a TTY gets the `CleanSelection` checklist (clean instances checked, dirty ones flagged and unchecked; `--force` preselects them too) and only the checked ones are removed — a checked dirty instance is removed with `force`. Without a TTY the plan is printed and the run aborts, so scripted runs need `--yes`.
 
 ## Tests

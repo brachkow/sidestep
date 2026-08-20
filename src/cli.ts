@@ -5,6 +5,7 @@ import { cleanCommand } from './commands/clean.js';
 import { createCommand } from './commands/create.js';
 import { listCommand } from './commands/list.js';
 import { removeCommand } from './commands/remove.js';
+import { shrinkCommand } from './commands/shrink.js';
 
 program
   .name('sidestep')
@@ -30,6 +31,11 @@ program
   .description('List instances')
   .option('-i, --interactive', 'interactive UI with open/remove actions')
   .action(listCommand);
+
+program
+  .command('shrink')
+  .description('Move node_modules and .wrangler directories in every instance to the Trash')
+  .action(shrinkCommand);
 
 program
   .command('clean')
