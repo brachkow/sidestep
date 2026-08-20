@@ -4,9 +4,11 @@ import { join } from 'node:path';
 import { execa } from 'execa';
 import trash from 'trash';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { selectInstancesToClean } from '../ui/clean.js';
 import { cleanCommand } from './clean.js';
 
 vi.mock('trash', () => ({ default: vi.fn(async () => undefined) }));
+vi.mock('../ui/clean.js', () => ({ selectInstancesToClean: vi.fn() }));
 
 let home: string;
 let errors: string[];
@@ -45,7 +47,7 @@ afterEach(async () => {
   await rm(home, { recursive: true, force: true });
 });
 
-describe('cleanCommand', () => {
+describe('cleanCommand without a terminal', () => {
   it('lists what it would remove before touching anything', async () => {
     await addInstance('app-brave-otter');
 
@@ -102,5 +104,73 @@ describe('cleanCommand', () => {
     await cleanCommand({});
 
     expect(errors).toEqual(['No instances to remove.']);
+  });
+});
+
+describe('cleanCommand in a terminal', () => {
+  beforeEach(() => {
+    Object.defineProperty(process.stdin, 'isTTY', { value: true, configurable: true });
+    Object.defineProperty(process.stdout, 'isTTY', { value: true, configurable: true });
+    vi.mocked(selectInstancesToClean).mockReset();
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(process.stdin, 'isTTY');
+    Reflect.deleteProperty(process.stdout, 'isTTY');
+  });
+
+  it('offers every instance as a candidate, flagging the dirty ones', async () => {
+    await addInstance('app-brave-otter');
+    await addDirtyInstance('app-merry-koala');
+    vi.mocked(selectInstancesToClean).mockResolvedValue([]);
+
+    await cleanCommand({});
+
+    const [candidates] = vi.mocked(selectInstancesToClean).mock.calls[0]!;
+    expect(candidates.map(({ instance, dirty }) => [instance.name, dirty])).toEqual([
+      ['app-brave-otter', false],
+      ['app-merry-koala', true],
+    ]);
+  });
+
+  it('removes only the instances that came back checked', async () => {
+    const kept = await addInstance('app-brave-otter');
+    const picked = await addInstance('app-merry-koala');
+    vi.mocked(selectInstancesToClean).mockImplementation(async (candidates) =>
+      candidates.filter(({ instance }) => instance.path === picked),
+    );
+
+    await cleanCommand({});
+
+    expect(trash).toHaveBeenCalledWith(picked);
+    expect(trash).not.toHaveBeenCalledWith(kept);
+  });
+
+  it('force-removes a checked instance that has uncommitted changes', async () => {
+    const path = await addDirtyInstance('app-brave-otter');
+    vi.mocked(selectInstancesToClean).mockImplementation(async (candidates) => candidates);
+
+    await cleanCommand({});
+
+    expect(trash).toHaveBeenCalledWith(path);
+  });
+
+  it('preselects dirty instances when --force is passed', async () => {
+    await addDirtyInstance('app-brave-otter');
+    vi.mocked(selectInstancesToClean).mockResolvedValue([]);
+
+    await cleanCommand({ force: true });
+
+    expect(selectInstancesToClean).toHaveBeenCalledWith(expect.anything(), true);
+  });
+
+  it('removes nothing when the selection is cancelled', async () => {
+    await addInstance('app-brave-otter');
+    vi.mocked(selectInstancesToClean).mockResolvedValue(null);
+
+    await cleanCommand({});
+
+    expect(trash).not.toHaveBeenCalled();
+    expect(errors).toContainEqual('Aborted — nothing was removed.');
   });
 });

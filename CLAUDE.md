@@ -23,7 +23,7 @@ Three layers, strictly separated:
 
 - **Core logic** (`src/*.ts`) — pure, testable functions that take explicit inputs (a `root` dir, an `Instance`, a `log` callback) and never touch `process.cwd()`, `console`, or exit codes. `create.ts` orchestrates: name generation (`names.ts` + `project-name.ts`) → copy (`copy.ts`) or worktree (`git.ts`) → branch checkout → setup-step discovery and execution (`discovery.ts`). `removal.ts` moves instances to Trash (via `trash`, never deletes) and prunes worktrees. `instances.ts` owns the sidestep home directory (`~/.sidestep`, overridable with `SIDESTEP_HOME`).
 - **Command adapters** (`src/commands/*.ts`) — thin wrappers wired into commander in `cli.ts`. Only they read `process.cwd()`, write to `console`, and set `process.exitCode`. Convention: results go to stdout, progress/errors to stderr (so `$(sidestep create)` yields just the path).
-- **Interactive UI** (`src/ui/`) — Ink/React components. `InstanceList.tsx` receives `listInstances`/`removeInstance` results and callbacks as props, keeping it renderable in tests via `ink-testing-library`.
+- **Interactive UI** (`src/ui/`) — Ink/React components. `InstanceList.tsx` (browse/open/remove) and `CleanSelection.tsx` (the `clean` checklist) receive data and callbacks as props, keeping them renderable in tests via `ink-testing-library`; the `render` wrappers live beside them (`interactive.tsx`, `clean.tsx`). Arrow keys in those tests need real escape sequences (`\x1b[B`).
 
 Cross-cutting details worth knowing:
 
@@ -32,7 +32,7 @@ Cross-cutting details worth knowing:
 - Branches are kebab-cased and created from `main`/`master` when one exists, else from HEAD. With no branch argument, a copy gets a branch named after its short name — unless the source repo has uncommitted or untracked files, in which case the copy stays on the current branch so the dirty work is kept.
 - `herdr.ts` integrates with the herdr terminal: when `HERDR_*` env vars are present, `create` opens a new workspace over a JSON-RPC unix socket instead of spawning a shell (`shell.ts`).
 - `createInstance` refuses to run from inside an instance (`isInsideInstance`).
-- `clean` is dry-run first: `previewRemoval` classifies every instance, the plan goes to stderr, and only then does `confirm` (`commands/confirm.ts`) ask. Without a TTY — or on Ctrl+D — the answer is no, so `--yes` is required for scripted runs.
+- `clean` never removes anything unprompted: `previewRemoval` classifies every instance, then a TTY gets the `CleanSelection` checklist (clean instances checked, dirty ones flagged and unchecked; `--force` preselects them too) and only the checked ones are removed — a checked dirty instance is removed with `force`. Without a TTY the plan is printed and the run aborts, so scripted runs need `--yes`.
 
 ## Tests
 

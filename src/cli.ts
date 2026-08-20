@@ -33,9 +33,9 @@ program
 
 program
   .command('clean')
-  .description('Show what would be removed, then remove all instances after confirmation')
-  .option('-f, --force', 'remove even with uncommitted changes')
-  .option('-y, --yes', 'skip the confirmation prompt')
+  .description('Pick instances to remove from a checklist')
+  .option('-f, --force', 'preselect instances with uncommitted changes')
+  .option('-y, --yes', 'skip the checklist and remove every candidate')
   .action(cleanCommand);
 
 await program.parseAsync();
