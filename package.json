@@ -2,6 +2,7 @@
   "name": "sidestep",
   "version": "0.1.0",
   "description": "Full-copy project instances for running agents — no git worktrees",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "sidestep": "./dist/cli.js"
