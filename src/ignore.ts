@@ -30,6 +30,15 @@ export const DEFAULT_IGNORE = [
   '.ruff_cache/',
   '.gradle/',
   '.tox/',
+  '.bundle/',
+  'vendor/bundle/',
+  'Pods/',
+  '.dart_tool/',
+  '_build/',
+  '.elixir_ls/',
+  '.stack-work/',
+  '.terraform/',
+  '.direnv/',
 ];
 
 export type IgnoreMatcher = (relativePath: string, isDirectory: boolean) => boolean;

@@ -45,6 +45,18 @@ describe('findShrinkTargets', () => {
     );
   });
 
+  it.each(['.venv', 'target', 'Pods', '.gradle', '_build'])(
+    'finds the %s directory of a non-JavaScript project',
+    async (directory) => {
+      const instance = await addInstance('app-brave-otter');
+      await addDir(instance, directory);
+
+      const targets = await findShrinkTargets([instance]);
+
+      expect(targets.map((target) => target.path)).toEqual([join(instance.path, directory)]);
+    },
+  );
+
   it('finds nested directories in a monorepo', async () => {
     const instance = await addInstance('app-brave-otter');
     await addDir(instance, join('packages', 'api', 'node_modules'));

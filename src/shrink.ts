@@ -5,7 +5,19 @@ import prettyBytes from 'pretty-bytes';
 import trash from 'trash';
 import type { Instance } from './instances.js';
 
-export const SHRINK_DIRS = new Set(['node_modules', '.wrangler']);
+export const SHRINK_DIRS = new Set([
+  'node_modules',
+  '.wrangler',
+  '.venv',
+  'venv',
+  'target',
+  'Pods',
+  '.gradle',
+  '.dart_tool',
+  '_build',
+  '.stack-work',
+  '.terraform',
+]);
 
 const SKIPPED_DIRS = new Set(['.git']);
 

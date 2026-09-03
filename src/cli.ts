@@ -34,7 +34,7 @@ program
 
 program
   .command('shrink')
-  .description('Move node_modules and .wrangler directories in every instance to the Trash')
+  .description('Move dependency and build directories in every instance to the Trash')
   .action(shrinkCommand);
 
 program
