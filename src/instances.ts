@@ -17,7 +17,7 @@ export const listInstances = async (): Promise<Instance[]> => {
   const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
   const instances = await Promise.all(
     entries
-      .filter((entry) => entry.isDirectory())
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
       .map(async (entry) => {
         const path = join(dir, entry.name);
         const stats = await stat(path);

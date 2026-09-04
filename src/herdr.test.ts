@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { isInsideHerdr, openHerdrWorkspace } from './herdr.js';
+import { isInsideHerdr, notifyHerdr, openHerdrWorkspace } from './herdr.js';
 
 let dir: string;
 let socketPath: string;
@@ -69,25 +69,52 @@ describe('openHerdrWorkspace', () => {
     expect(request.params.focus).toBe(true);
   });
 
-  it('resolves true on a result response', async () => {
-    await startServer((request) => ({ id: request.id, result: {} }));
+  it('returns the workspace id from the response', async () => {
+    await startServer((request) => ({
+      id: request.id,
+      result: { type: 'workspace_created', workspace: { workspace_id: 'w7', label: 'brave-otter' } },
+    }));
 
-    expect(await openHerdrWorkspace('brave-otter', '/instances/app-brave-otter')).toBe(true);
+    expect(await openHerdrWorkspace('brave-otter', '/instances/app-brave-otter')).toEqual({ workspaceId: 'w7' });
   });
 
-  it('resolves false on an error response', async () => {
+  it('reports success without an id when the response omits the workspace', async () => {
+    await startServer((request) => ({ id: request.id, result: {} }));
+
+    expect(await openHerdrWorkspace('brave-otter', '/instances/app-brave-otter')).toEqual({ workspaceId: undefined });
+  });
+
+  it('resolves undefined on an error response', async () => {
     await startServer((request) => ({ id: request.id, error: { message: 'invalid cwd' } }));
 
-    expect(await openHerdrWorkspace('brave-otter', '/instances/app-brave-otter')).toBe(false);
+    expect(await openHerdrWorkspace('brave-otter', '/instances/app-brave-otter')).toBeUndefined();
+  });
+
+  it('resolves undefined when the socket does not exist', async () => {
+    expect(await openHerdrWorkspace('brave-otter', '/instances/app-brave-otter')).toBeUndefined();
+  });
+
+  it('resolves undefined when the server never responds', async () => {
+    await startServer(() => null);
+
+    expect(await openHerdrWorkspace('brave-otter', '/instances/app-brave-otter')).toBeUndefined();
+  });
+});
+
+describe('notifyHerdr', () => {
+  it('sends a notification.show request', async () => {
+    const received = await startServer((request) => ({ id: request.id, result: {} }));
+
+    const shown = await notifyHerdr('sidestep kept an instance', 'app-brave-otter has uncommitted changes');
+
+    const request = JSON.parse(received[0]!) as { method: string; params: { title: string; body: string } };
+    expect(shown).toBe(true);
+    expect(request.method).toBe('notification.show');
+    expect(request.params.title).toBe('sidestep kept an instance');
+    expect(request.params.body).toBe('app-brave-otter has uncommitted changes');
   });
 
   it('resolves false when the socket does not exist', async () => {
-    expect(await openHerdrWorkspace('brave-otter', '/instances/app-brave-otter')).toBe(false);
-  });
-
-  it('resolves false when the server never responds', async () => {
-    await startServer(() => null);
-
-    expect(await openHerdrWorkspace('brave-otter', '/instances/app-brave-otter')).toBe(false);
+    expect(await notifyHerdr('sidestep kept an instance')).toBe(false);
   });
 });
