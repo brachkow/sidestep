@@ -1,11 +1,11 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import trash from 'trash';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { moveToTrash } from '../trash.js';
 import { shrinkCommand } from './shrink.js';
 
-vi.mock('trash', () => ({ default: vi.fn(async () => undefined) }));
+vi.mock('../trash.js', () => ({ moveToTrash: vi.fn(async () => undefined) }));
 
 let home: string;
 let errors: string[];
@@ -23,7 +23,7 @@ beforeEach(async () => {
   process.env.SIDESTEP_HOME = home;
   errors = [];
   vi.spyOn(console, 'error').mockImplementation((line: string) => errors.push(line));
-  vi.mocked(trash).mockClear();
+  vi.mocked(moveToTrash).mockClear();
 });
 
 afterEach(async () => {
@@ -56,7 +56,7 @@ describe('shrinkCommand', () => {
     await shrinkCommand();
 
     expect(errors).toEqual(['Nothing to shrink.']);
-    expect(trash).not.toHaveBeenCalled();
+    expect(moveToTrash).not.toHaveBeenCalled();
   });
 
   it('says so when there are no instances at all', async () => {

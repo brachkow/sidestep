@@ -2,12 +2,12 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execa } from 'execa';
-import trash from 'trash';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { moveToTrash } from '../trash.js';
 import { selectInstancesToClean } from '../ui/clean.js';
 import { cleanCommand } from './clean.js';
 
-vi.mock('trash', () => ({ default: vi.fn(async () => undefined) }));
+vi.mock('../trash.js', () => ({ moveToTrash: vi.fn(async () => undefined) }));
 vi.mock('../ui/clean.js', () => ({ selectInstancesToClean: vi.fn() }));
 
 let home: string;
@@ -38,7 +38,7 @@ beforeEach(async () => {
   process.env.SIDESTEP_HOME = home;
   errors = [];
   vi.spyOn(console, 'error').mockImplementation((line: string) => errors.push(line));
-  vi.mocked(trash).mockClear();
+  vi.mocked(moveToTrash).mockClear();
 });
 
 afterEach(async () => {
@@ -61,7 +61,7 @@ describe('cleanCommand without a terminal', () => {
 
     await cleanCommand({});
 
-    expect(trash).not.toHaveBeenCalled();
+    expect(moveToTrash).not.toHaveBeenCalled();
     expect(errors).toContainEqual('Aborted — nothing was removed.');
   });
 
@@ -71,8 +71,8 @@ describe('cleanCommand without a terminal', () => {
 
     await cleanCommand({ yes: true });
 
-    expect(trash).toHaveBeenCalledWith(first);
-    expect(trash).toHaveBeenCalledWith(second);
+    expect(moveToTrash).toHaveBeenCalledWith(first);
+    expect(moveToTrash).toHaveBeenCalledWith(second);
   });
 
   it('reports instances with uncommitted changes as skipped in the dry run', async () => {
@@ -81,7 +81,7 @@ describe('cleanCommand without a terminal', () => {
     await cleanCommand({ yes: true });
 
     expect(errors).toContainEqual('Would skip "app-brave-otter" — uncommitted changes (use --force).');
-    expect(trash).not.toHaveBeenCalled();
+    expect(moveToTrash).not.toHaveBeenCalled();
   });
 
   it('removes instances with uncommitted changes when forced', async () => {
@@ -89,7 +89,7 @@ describe('cleanCommand without a terminal', () => {
 
     await cleanCommand({ yes: true, force: true });
 
-    expect(trash).toHaveBeenCalledWith(path);
+    expect(moveToTrash).toHaveBeenCalledWith(path);
   });
 
   it('stops when every instance has uncommitted changes', async () => {
@@ -142,8 +142,8 @@ describe('cleanCommand in a terminal', () => {
 
     await cleanCommand({});
 
-    expect(trash).toHaveBeenCalledWith(picked);
-    expect(trash).not.toHaveBeenCalledWith(kept);
+    expect(moveToTrash).toHaveBeenCalledWith(picked);
+    expect(moveToTrash).not.toHaveBeenCalledWith(kept);
   });
 
   it('force-removes a checked instance that has uncommitted changes', async () => {
@@ -152,7 +152,7 @@ describe('cleanCommand in a terminal', () => {
 
     await cleanCommand({});
 
-    expect(trash).toHaveBeenCalledWith(path);
+    expect(moveToTrash).toHaveBeenCalledWith(path);
   });
 
   it('preselects dirty instances when --force is passed', async () => {
@@ -170,7 +170,7 @@ describe('cleanCommand in a terminal', () => {
 
     await cleanCommand({});
 
-    expect(trash).not.toHaveBeenCalled();
+    expect(moveToTrash).not.toHaveBeenCalled();
     expect(errors).toContainEqual('Aborted — nothing was removed.');
   });
 });

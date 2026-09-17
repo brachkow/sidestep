@@ -2,12 +2,12 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execa } from 'execa';
-import trash from 'trash';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { moveToTrash } from './trash.js';
 import { linkedInstanceName, linkWorkspace } from './herdr-links.js';
 import { closedWorkspaceId, pruneClosedWorkspace } from './herdr-prune.js';
 
-vi.mock('trash', () => ({ default: vi.fn(async () => undefined) }));
+vi.mock('./trash.js', () => ({ moveToTrash: vi.fn(async () => undefined) }));
 
 let home: string;
 
@@ -34,7 +34,7 @@ const initGitRepo = async (cwd: string) => {
 beforeEach(async () => {
   home = await mkdtemp(join(tmpdir(), 'sidestep-prune-'));
   process.env.SIDESTEP_HOME = home;
-  vi.mocked(trash).mockClear();
+  vi.mocked(moveToTrash).mockClear();
 });
 
 afterEach(async () => {
@@ -73,7 +73,7 @@ describe('pruneClosedWorkspace', () => {
     const result = await pruneClosedWorkspace(closedEvent('w3'));
 
     expect(result.outcome).toBe('removed');
-    expect(trash).toHaveBeenCalledWith(path);
+    expect(moveToTrash).toHaveBeenCalledWith(path);
   });
 
   it('forgets the workspace after removing it', async () => {
@@ -95,7 +95,7 @@ describe('pruneClosedWorkspace', () => {
 
     expect(result.outcome).toBe('dirty');
     expect(result.instance?.name).toBe('app-brave-otter');
-    expect(trash).not.toHaveBeenCalled();
+    expect(moveToTrash).not.toHaveBeenCalled();
   });
 
   it('forgets the workspace even when it keeps the instance', async () => {
@@ -115,7 +115,7 @@ describe('pruneClosedWorkspace', () => {
     const result = await pruneClosedWorkspace(closedEvent('w9'));
 
     expect(result.outcome).toBe('unlinked');
-    expect(trash).not.toHaveBeenCalled();
+    expect(moveToTrash).not.toHaveBeenCalled();
   });
 
   it('ignores an event it cannot parse', async () => {

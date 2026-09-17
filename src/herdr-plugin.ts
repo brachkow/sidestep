@@ -2,8 +2,8 @@ import { constants } from 'node:fs';
 import { access, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { execa } from 'execa';
-import trash from 'trash';
 import { sidestepHome } from './instances.js';
+import { moveToTrash } from './trash.js';
 
 export const PLUGIN_ID = 'sidestep.prune';
 
@@ -65,7 +65,7 @@ export const uninstallPlugin = async (options: PluginOptions = {}): Promise<bool
     log(`herdr plugin unlink failed: ${stderr || stdout}`);
     return false;
   }
-  await trash(pluginDir()).catch(() => undefined);
+  await moveToTrash(pluginDir()).catch(() => undefined);
   log(`Unlinked ${PLUGIN_ID}`);
   return true;
 };

@@ -1,12 +1,12 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import trash from 'trash';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { moveToTrash } from './trash.js';
 import type { Instance } from './instances.js';
 import { findShrinkTargets, shrinkInstances } from './shrink.js';
 
-vi.mock('trash', () => ({ default: vi.fn(async () => undefined) }));
+vi.mock('./trash.js', () => ({ moveToTrash: vi.fn(async () => undefined) }));
 
 let home: string;
 
@@ -25,7 +25,7 @@ const addDir = async (instance: Instance, relativePath: string) => {
 
 beforeEach(async () => {
   home = await mkdtemp(join(tmpdir(), 'sidestep-shrink-'));
-  vi.mocked(trash).mockClear();
+  vi.mocked(moveToTrash).mockClear();
 });
 
 afterEach(async () => {
@@ -127,8 +127,8 @@ describe('shrinkInstances', () => {
 
     await shrinkInstances([instance], quiet);
 
-    expect(trash).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(trash).mock.calls[0]![0]).toHaveLength(2);
+    expect(moveToTrash).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(moveToTrash).mock.calls[0]![0]).toHaveLength(2);
   });
 
   it('reports the total size it freed', async () => {
@@ -158,6 +158,6 @@ describe('shrinkInstances', () => {
 
     expect(targets).toEqual([]);
     expect(bytes).toBe(0);
-    expect(trash).not.toHaveBeenCalled();
+    expect(moveToTrash).not.toHaveBeenCalled();
   });
 });

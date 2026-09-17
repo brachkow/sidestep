@@ -2,8 +2,8 @@ import { readdir } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { execa } from 'execa';
 import prettyBytes from 'pretty-bytes';
-import trash from 'trash';
 import type { Instance } from './instances.js';
+import { moveToTrash } from './trash.js';
 
 export const SHRINK_DIRS = new Set([
   'node_modules',
@@ -78,6 +78,6 @@ export const shrinkInstances = async (instances: Instance[], options: ShrinkOpti
   const targets = await findShrinkTargets(instances);
   if (targets.length === 0) return { targets, bytes: 0 };
   for (const target of targets) log(`Moving ${describeTarget(target)} to Trash`);
-  await trash(targets.map((target) => target.path));
+  await moveToTrash(targets.map((target) => target.path));
   return { targets, bytes: targets.reduce((total, target) => total + target.bytes, 0) };
 };

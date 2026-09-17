@@ -2,12 +2,12 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execa } from 'execa';
-import trash from 'trash';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { moveToTrash } from './trash.js';
 import type { Instance } from './instances.js';
 import { previewRemoval, removeInstance } from './removal.js';
 
-vi.mock('trash', () => ({ default: vi.fn(async () => undefined) }));
+vi.mock('./trash.js', () => ({ moveToTrash: vi.fn(async () => undefined) }));
 
 let dir: string;
 
@@ -26,7 +26,7 @@ const initGitRepo = async (cwd: string) => {
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'sidestep-removal-'));
-  vi.mocked(trash).mockClear();
+  vi.mocked(moveToTrash).mockClear();
 });
 
 afterEach(async () => {
@@ -38,7 +38,7 @@ describe('removeInstance', () => {
     const outcome = await removeInstance(instanceFor(dir));
 
     expect(outcome).toBe('removed');
-    expect(trash).toHaveBeenCalledWith(dir);
+    expect(moveToTrash).toHaveBeenCalledWith(dir);
   });
 
   it('moves a clean git instance to the trash', async () => {
@@ -47,7 +47,7 @@ describe('removeInstance', () => {
     const outcome = await removeInstance(instanceFor(dir));
 
     expect(outcome).toBe('removed');
-    expect(trash).toHaveBeenCalledWith(dir);
+    expect(moveToTrash).toHaveBeenCalledWith(dir);
   });
 
   it('refuses a git instance with uncommitted changes', async () => {
@@ -57,7 +57,7 @@ describe('removeInstance', () => {
     const outcome = await removeInstance(instanceFor(dir));
 
     expect(outcome).toBe('dirty');
-    expect(trash).not.toHaveBeenCalled();
+    expect(moveToTrash).not.toHaveBeenCalled();
   });
 
   it('refuses a git instance with untracked files', async () => {
@@ -76,7 +76,7 @@ describe('removeInstance', () => {
     const outcome = await removeInstance(instanceFor(dir), { force: true });
 
     expect(outcome).toBe('removed');
-    expect(trash).toHaveBeenCalledWith(dir);
+    expect(moveToTrash).toHaveBeenCalledWith(dir);
   });
 });
 
@@ -87,7 +87,7 @@ describe('previewRemoval', () => {
     const outcome = await previewRemoval(instanceFor(dir));
 
     expect(outcome).toBe('removed');
-    expect(trash).not.toHaveBeenCalled();
+    expect(moveToTrash).not.toHaveBeenCalled();
   });
 
   it('reports a dirty instance as dirty', async () => {
@@ -121,7 +121,7 @@ describe('removeInstance on a worktree instance', () => {
     const outcome = await removeInstance(instanceFor(worktree));
 
     expect(outcome).toBe('removed');
-    expect(trash).toHaveBeenCalledWith(worktree);
+    expect(moveToTrash).toHaveBeenCalledWith(worktree);
   });
 
   it('refuses a worktree with uncommitted changes', async () => {
@@ -131,6 +131,6 @@ describe('removeInstance on a worktree instance', () => {
     const outcome = await removeInstance(instanceFor(worktree));
 
     expect(outcome).toBe('dirty');
-    expect(trash).not.toHaveBeenCalled();
+    expect(moveToTrash).not.toHaveBeenCalled();
   });
 });
