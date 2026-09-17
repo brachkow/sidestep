@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 import { program } from 'commander';
 import packageJson from '../package.json' with { type: 'json' };
 import { cleanCommand } from './commands/clean.js';
