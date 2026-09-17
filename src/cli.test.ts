@@ -9,13 +9,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fileExists } from './fs.js';
 
 const CLI = fileURLToPath(new URL('./cli.ts', import.meta.url));
-const TSX = fileURLToPath(new URL('../node_modules/.bin/tsx', import.meta.url));
+// mise shims resolve the version from the spawned process's cwd, which is a temp dir in these tests
+const BUN = await execa('mise', ['which', 'bun']).then(({ stdout }) => stdout);
 
 let home: string;
 let root: string;
 
 const runCli = (args: string[], cwd: string, extraEnv: Record<string, string> = {}) =>
-  execa(TSX, [CLI, ...args], {
+  execa(BUN, [CLI, ...args], {
     cwd,
     reject: false,
     env: { SIDESTEP_HOME: home, HERDR_ENV: '', HERDR_WORKSPACE_ID: '', HERDR_SOCKET_PATH: '', ...extraEnv },
