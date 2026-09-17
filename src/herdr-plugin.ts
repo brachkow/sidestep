@@ -26,9 +26,12 @@ on = "workspace.closed"
 command = ${JSON.stringify(command)}
 `;
 
-// Herdr runs hook commands without a shell, and a globally installed sidestep is an executable shim
-// rather than a JavaScript file, so only a non-executable entry needs the node runtime in front of it.
+// Herdr runs hook commands without a shell. Inside the compiled binary the entry is a virtual path and only
+// the runtime points at the file on disk; when run from source, the entry needs the runtime in front of it.
+const COMPILED_ENTRY_PREFIX = '/$bunfs/';
+
 export const hookCommand = async (entry: string, runtime: string): Promise<string[]> => {
+  if (entry.startsWith(COMPILED_ENTRY_PREFIX)) return [runtime, 'herdr', 'prune'];
   const executable = await access(entry, constants.X_OK).then(
     () => true,
     () => false,

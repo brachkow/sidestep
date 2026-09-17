@@ -38,6 +38,10 @@ describe('hookCommand', () => {
 
     expect(await hookCommand(entry, '/usr/bin/node')).toEqual(['/usr/bin/node', entry, 'herdr', 'prune']);
   });
+
+  it('runs the compiled binary through its own path', async () => {
+    expect(await hookCommand('/$bunfs/root/sidestep', '/usr/local/bin/sidestep')).toEqual(['/usr/local/bin/sidestep', 'herdr', 'prune']);
+  });
 });
 
 describe('pluginManifest', () => {
