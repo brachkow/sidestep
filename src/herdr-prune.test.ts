@@ -67,8 +67,8 @@ describe('closedWorkspaceId', () => {
 
 describe('pruneClosedWorkspace', () => {
   it('moves the linked instance to the trash', async () => {
-    const path = await addInstance('app-brave-otter');
-    await linkWorkspace('w3', 'app-brave-otter');
+    const path = await addInstance('app/brave-otter');
+    await linkWorkspace('w3', 'app/brave-otter');
 
     const result = await pruneClosedWorkspace(closedEvent('w3'));
 
@@ -77,8 +77,8 @@ describe('pruneClosedWorkspace', () => {
   });
 
   it('forgets the workspace after removing it', async () => {
-    await addInstance('app-brave-otter');
-    await linkWorkspace('w3', 'app-brave-otter');
+    await addInstance('app/brave-otter');
+    await linkWorkspace('w3', 'app/brave-otter');
 
     await pruneClosedWorkspace(closedEvent('w3'));
 
@@ -86,23 +86,23 @@ describe('pruneClosedWorkspace', () => {
   });
 
   it('keeps an instance with uncommitted changes', async () => {
-    const path = await addInstance('app-brave-otter');
+    const path = await addInstance('app/brave-otter');
     await initGitRepo(path);
     await writeFile(join(path, 'tracked.txt'), 'modified content');
-    await linkWorkspace('w3', 'app-brave-otter');
+    await linkWorkspace('w3', 'app/brave-otter');
 
     const result = await pruneClosedWorkspace(closedEvent('w3'));
 
     expect(result.outcome).toBe('dirty');
-    expect(result.instance?.name).toBe('app-brave-otter');
+    expect(result.instance?.name).toBe('app/brave-otter');
     expect(trash).not.toHaveBeenCalled();
   });
 
   it('forgets the workspace even when it keeps the instance', async () => {
-    const path = await addInstance('app-brave-otter');
+    const path = await addInstance('app/brave-otter');
     await initGitRepo(path);
     await writeFile(join(path, 'untracked.txt'), 'new file');
-    await linkWorkspace('w3', 'app-brave-otter');
+    await linkWorkspace('w3', 'app/brave-otter');
 
     await pruneClosedWorkspace(closedEvent('w3'));
 
@@ -110,7 +110,7 @@ describe('pruneClosedWorkspace', () => {
   });
 
   it('ignores a workspace that no instance is linked to', async () => {
-    await addInstance('app-brave-otter');
+    await addInstance('app/brave-otter');
 
     const result = await pruneClosedWorkspace(closedEvent('w9'));
 

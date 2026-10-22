@@ -2,7 +2,7 @@ import { faker } from '@faker-js/faker';
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execa } from 'execa';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -38,7 +38,7 @@ describe('sidestep create', () => {
     const lastLine = stdout.trim().split('\n').at(-1);
 
     expect(exitCode).toBe(0);
-    expect(lastLine).toMatch(new RegExp(`^${home}/${basename(root).toLowerCase()}-[a-z]+-[a-z]+$`));
+    expect(lastLine).toMatch(new RegExp(`^${home}/${basename(root).toLowerCase()}/[a-z]+-[a-z]+$`));
     expect(await fileExists(join(lastLine!, 'index.ts'))).toBe(true);
   });
 
@@ -47,15 +47,15 @@ describe('sidestep create', () => {
     const lastLine = stdout.trim().split('\n').at(-1);
 
     expect(exitCode).toBe(0);
-    expect(lastLine).toMatch(new RegExp(`^${home}/${basename(root).toLowerCase()}-[a-z]+-[a-z]+$`));
+    expect(lastLine).toMatch(new RegExp(`^${home}/${basename(root).toLowerCase()}/[a-z]+-[a-z]+$`));
   });
 
-  it('names the copy after the normalized branch argument plus a random postfix', async () => {
+  it('names the copy after the normalized branch argument', async () => {
     const { stdout, exitCode } = await runCli(['create', 'My-Feature'], root);
-    const instanceName = stdout.trim().split('\n').at(-1)!.split('/').at(-1)!;
+    const instancePath = stdout.trim().split('\n').at(-1)!;
 
     expect(exitCode).toBe(0);
-    expect(instanceName).toMatch(new RegExp(`^${basename(root).toLowerCase()}-my-feature-[a-z]+-[a-z]+$`));
+    expect(instancePath).toBe(join(home, basename(root).toLowerCase(), 'my-feature'));
   });
 
   it('creates a git worktree with --worktree', async () => {
@@ -97,7 +97,7 @@ describe('sidestep clean', () => {
   it('reports what it would remove and keeps everything without confirmation', async () => {
     const { stdout } = await runCli(['create'], root);
     const instancePath = stdout.trim().split('\n').at(-1)!;
-    const instanceName = instancePath.split('/').at(-1)!;
+    const instanceName = relative(home, instancePath);
 
     const { stderr, exitCode } = await runCli(['clean'], root);
 
@@ -131,7 +131,6 @@ describe('sidestep create in a herdr pane', () => {
         HERDR_SOCKET_PATH: socketPath,
       });
       const instancePath = stdout.trim().split('\n').at(-1)!;
-      const instanceName = instancePath.split('/').at(-1)!;
 
       expect(exitCode).toBe(0);
       expect(stderr).not.toContain('Could not open herdr workspace');
@@ -143,7 +142,7 @@ describe('sidestep create in a herdr pane', () => {
       expect(request.params.label).toMatch(/^[a-z]+-[a-z]+$/);
       expect(request.params.cwd).toBe(instancePath);
       expect(request.params.focus).toBe(true);
-      expect(instanceName).toBe(`${basename(root).toLowerCase()}-${request.params.label}`);
+      expect(instancePath).toBe(join(home, basename(root).toLowerCase(), request.params.label));
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }

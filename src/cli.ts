@@ -23,7 +23,7 @@ program
 program
   .command('remove')
   .description('Move an instance to the Trash')
-  .argument('<name>', 'instance name')
+  .argument('<name>', 'instance name as shown by list, e.g. myapp/fix-login')
   .option('-f, --force', 'remove even with uncommitted changes')
   .action(removeCommand);
 

@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { kebabCase } from 'es-toolkit/compat';
 import { copyProject, type CopyProgress } from './copy.js';
 import { detectSetupSteps, runSetupSteps, type SetupResult } from './discovery.js';
@@ -87,10 +87,10 @@ export const createInstance = async (root: string, options: CreateOptions = {}):
   if (options.worktree && !(await isGitRepo(root))) {
     throw new Error('--worktree requires a git repository.');
   }
-  await mkdir(sidestepHome(), { recursive: true });
   const existing = new Set((await listInstances()).map((instance) => instance.name));
   const { name, shortName } = generateName(existing, { prefix: await projectName(root), base: branch });
-  const path = join(sidestepHome(), name);
+  const path = join(sidestepHome(), ...name.split('/'));
+  await mkdir(dirname(path), { recursive: true });
   const branchCreated = options.worktree
     ? await worktreeWithBranch(root, path, branch ?? shortName, log)
     : await copyWithBranch(

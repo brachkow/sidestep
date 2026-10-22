@@ -25,7 +25,7 @@ afterEach(async () => {
 
 describe('linkWorkspace', () => {
   it('remembers the instance of a workspace', async () => {
-    const name = await addInstance('app-brave-otter');
+    const name = await addInstance('app/brave-otter');
 
     await linkWorkspace('w3', name);
 
@@ -33,27 +33,27 @@ describe('linkWorkspace', () => {
   });
 
   it('keeps links for other workspaces', async () => {
-    await linkWorkspace('w3', await addInstance('app-brave-otter'));
-    await linkWorkspace('w4', await addInstance('app-merry-koala'));
+    await linkWorkspace('w3', await addInstance('app/brave-otter'));
+    await linkWorkspace('w4', await addInstance('app/merry-koala'));
 
-    expect(await linkedInstanceName('w3')).toBe('app-brave-otter');
-    expect(await linkedInstanceName('w4')).toBe('app-merry-koala');
+    expect(await linkedInstanceName('w3')).toBe('app/brave-otter');
+    expect(await linkedInstanceName('w4')).toBe('app/merry-koala');
   });
 
   it('drops links whose instance is gone', async () => {
-    const removed = await addInstance('app-brave-otter');
+    const removed = await addInstance('app/brave-otter');
     await linkWorkspace('w3', removed);
     await rm(join(home, removed), { recursive: true });
 
-    await linkWorkspace('w4', await addInstance('app-merry-koala'));
+    await linkWorkspace('w4', await addInstance('app/merry-koala'));
 
     expect(await linkedInstanceName('w3')).toBeUndefined();
   });
 
   it('is not listed as an instance', async () => {
-    await linkWorkspace('w3', await addInstance('app-brave-otter'));
+    await linkWorkspace('w3', await addInstance('app/brave-otter'));
 
-    expect((await listInstances()).map((instance) => instance.name)).toEqual(['app-brave-otter']);
+    expect((await listInstances()).map((instance) => instance.name)).toEqual(['app/brave-otter']);
   });
 });
 
@@ -71,7 +71,7 @@ describe('linkedInstanceName', () => {
 
 describe('unlinkWorkspace', () => {
   it('forgets a workspace', async () => {
-    await linkWorkspace('w3', await addInstance('app-brave-otter'));
+    await linkWorkspace('w3', await addInstance('app/brave-otter'));
 
     await unlinkWorkspace('w3');
 

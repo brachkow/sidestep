@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { execa } from 'execa';
 import trash from 'trash';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fileExists } from './fs.js';
 import type { Instance } from './instances.js';
 import { previewRemoval, removeInstance } from './removal.js';
 
@@ -132,5 +133,51 @@ describe('removeInstance on a worktree instance', () => {
 
     expect(outcome).toBe('dirty');
     expect(trash).not.toHaveBeenCalled();
+  });
+});
+
+describe('removeInstance in a project directory', () => {
+  const addInstance = async (name: string): Promise<Instance> => {
+    const path = join(dir, 'app', name);
+    await mkdir(path, { recursive: true });
+    return { name: `app/${name}`, path, createdAt: new Date() };
+  };
+
+  beforeEach(() => {
+    process.env.SIDESTEP_HOME = dir;
+    vi.mocked(trash).mockImplementation(async (path) => {
+      await rm(String(path), { recursive: true });
+    });
+  });
+
+  afterEach(() => {
+    delete process.env.SIDESTEP_HOME;
+    vi.mocked(trash).mockImplementation(async () => undefined);
+  });
+
+  it('removes the project directory with its last instance', async () => {
+    const instance = await addInstance('brave-otter');
+
+    await removeInstance(instance);
+
+    expect(await fileExists(join(dir, 'app'))).toBe(false);
+  });
+
+  it('keeps the project directory while other instances remain', async () => {
+    const instance = await addInstance('brave-otter');
+    await addInstance('calm-fox');
+
+    await removeInstance(instance);
+
+    expect(await fileExists(join(dir, 'app', 'calm-fox'))).toBe(true);
+  });
+
+  it('keeps the sidestep home when removing a flat instance', async () => {
+    const path = join(dir, 'app-brave-otter');
+    await mkdir(path);
+
+    await removeInstance({ name: 'app-brave-otter', path, createdAt: new Date() });
+
+    expect(await fileExists(dir)).toBe(true);
   });
 });

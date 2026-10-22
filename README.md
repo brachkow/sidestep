@@ -1,6 +1,6 @@
 # sidestep
 
-A CLI that copies the current project into `~/.sidestep/<project>-<name>` so agents can work on a full, isolated copy. The copy has its own files, dependencies and branch, so several agents can run in parallel without touching your working tree.
+A CLI that copies the current project into `~/.sidestep/<project>/<name>` so agents can work on a full, isolated copy. The copy has its own files, dependencies and branch, so several agents can run in parallel without touching your working tree.
 
 ## Install
 
@@ -41,7 +41,11 @@ sidestep never deletes files. Removal goes through the system Trash.
 
 ### Names
 
-An instance is named `<project>-<adjective>-<noun>`, for example `sidestep-swift-otter`. The project name comes from the `origin` remote, or from the directory name when there is no remote. When you pass a branch, it goes before the random part: `sidestep-fix-login-bug-swift-otter`.
+Instances are grouped in one directory per project, `~/.sidestep/<project>/<name>`. The project name comes from the `origin` remote, or from the directory name when there is no remote.
+
+Without a branch, the name is a random `<adjective>-<noun>` pair, for example `myapp/swift-otter`. With a branch, the name is the branch: `myapp/fix-login-bug`. If that instance already exists, the random pair is appended: `myapp/fix-login-bug-swift-otter`.
+
+`list`, `remove` and `clean` use the full `<project>/<name>` form. Instances created before this layout sit directly in `~/.sidestep` as `<project>-<name>` and keep working under that name.
 
 ### Branches
 

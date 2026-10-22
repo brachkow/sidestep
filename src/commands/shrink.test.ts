@@ -34,8 +34,8 @@ afterEach(async () => {
 
 describe('shrinkCommand', () => {
   it('reports how much it freed and where from', async () => {
-    await addInstanceWith('app-brave-otter', 'node_modules');
-    await addInstanceWith('app-merry-koala', 'node_modules', '.wrangler');
+    await addInstanceWith('app/brave-otter', 'node_modules');
+    await addInstanceWith('app/merry-koala', 'node_modules', '.wrangler');
 
     await shrinkCommand();
 
@@ -43,7 +43,7 @@ describe('shrinkCommand', () => {
   });
 
   it('counts a single directory in the singular', async () => {
-    await addInstanceWith('app-brave-otter', 'node_modules');
+    await addInstanceWith('app/brave-otter', 'node_modules');
 
     await shrinkCommand();
 
@@ -51,7 +51,7 @@ describe('shrinkCommand', () => {
   });
 
   it('says so when the instances are already small', async () => {
-    await addInstanceWith('app-brave-otter', 'src');
+    await addInstanceWith('app/brave-otter', 'src');
 
     await shrinkCommand();
 

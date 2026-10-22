@@ -35,28 +35,51 @@ describe('listInstances', () => {
     expect(await listInstances()).toEqual([]);
   });
 
-  it('returns only directories inside the sidestep home', async () => {
-    await mkdir(join(home, 'app-brave-otter'));
-    await mkdir(join(home, 'app-calm-fox'));
+  it('returns the directories inside each project directory', async () => {
+    await mkdir(join(home, 'app', 'brave-otter'), { recursive: true });
+    await mkdir(join(home, 'app', 'calm-fox'), { recursive: true });
+    await mkdir(join(home, 'api', 'brave-otter'), { recursive: true });
     await writeFile(join(home, 'stray-file.txt'), 'not an instance');
+    await writeFile(join(home, 'app', 'stray-file.txt'), 'not an instance');
 
     const instances = await listInstances();
 
-    expect(instances.map((instance) => instance.name).sort()).toEqual(['app-brave-otter', 'app-calm-fox']);
+    expect(instances.map((instance) => instance.name).sort()).toEqual([
+      'api/brave-otter',
+      'app/brave-otter',
+      'app/calm-fox',
+    ]);
+  });
+
+  it('skips hidden directories', async () => {
+    await mkdir(join(home, '.herdr-plugin', 'hooks'), { recursive: true });
+    await mkdir(join(home, 'app', '.cache'), { recursive: true });
+
+    expect(await listInstances()).toEqual([]);
+  });
+
+  it('lists an instance from the flat layout as a whole', async () => {
+    await mkdir(join(home, 'app-brave-otter', '.git'), { recursive: true });
+    await mkdir(join(home, 'app-brave-otter', 'src'), { recursive: true });
+
+    const instances = await listInstances();
+
+    expect(instances.map((instance) => instance.name)).toEqual(['app-brave-otter']);
+    expect(instances[0]?.path).toBe(join(home, 'app-brave-otter'));
   });
 
   it('reports absolute paths and creation dates', async () => {
-    await mkdir(join(home, 'app-brave-otter'));
+    await mkdir(join(home, 'app', 'brave-otter'), { recursive: true });
 
     const [instance] = await listInstances();
 
-    expect(instance?.path).toBe(join(home, 'app-brave-otter'));
+    expect(instance?.path).toBe(join(home, 'app', 'brave-otter'));
     expect(instance?.createdAt).toBeInstanceOf(Date);
   });
 
   it('sorts instances by creation date', async () => {
-    await mkdir(join(home, 'app-first'));
-    await mkdir(join(home, 'app-second'));
+    await mkdir(join(home, 'app', 'first'), { recursive: true });
+    await mkdir(join(home, 'app', 'second'), { recursive: true });
 
     const instances = await listInstances();
     const timestamps = instances.map((instance) => instance.createdAt.getTime());
@@ -67,11 +90,11 @@ describe('listInstances', () => {
 
 describe('isInsideInstance', () => {
   it('detects a path inside the sidestep home', () => {
-    expect(isInsideInstance(join(home, 'app-brave-otter'))).toBe(true);
+    expect(isInsideInstance(join(home, 'app/brave-otter'))).toBe(true);
   });
 
   it('detects a nested path inside an instance', () => {
-    expect(isInsideInstance(join(home, 'app-brave-otter', 'src'))).toBe(true);
+    expect(isInsideInstance(join(home, 'app/brave-otter', 'src'))).toBe(true);
   });
 
   it('detects a path with a .sidestep segment', () => {

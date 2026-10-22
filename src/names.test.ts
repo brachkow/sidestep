@@ -19,17 +19,17 @@ describe('generateName', () => {
     }
   });
 
-  it('prepends the given prefix', () => {
+  it('nests the name under the given prefix', () => {
     const { name } = generateName(new Set(), { prefix: 'my-repo' });
 
-    expect(name).toMatch(/^my-repo-[a-z]+-[a-z]+$/);
+    expect(name).toMatch(/^my-repo\/[a-z]+-[a-z]+$/);
   });
 
   it('keeps the short name free of the prefix', () => {
     const { name, shortName } = generateName(new Set(), { prefix: 'my-repo' });
 
     expect(shortName).toMatch(/^[a-z]+-[a-z]+$/);
-    expect(name).toBe(`my-repo-${shortName}`);
+    expect(name).toBe(`my-repo/${shortName}`);
   });
 
   it('equals the short name when there is no prefix', () => {
@@ -38,24 +38,39 @@ describe('generateName', () => {
     expect(name).toBe(shortName);
   });
 
-  it('places the base between prefix and random words', () => {
-    const { name } = generateName(new Set(), { prefix: 'my-repo', base: 'fix-login' });
-
-    expect(name).toMatch(/^my-repo-fix-login-[a-z]+-[a-z]+$/);
-  });
-
-  it('starts the short name with the base', () => {
+  it('uses the base alone when it is free', () => {
     const { name, shortName } = generateName(new Set(), { prefix: 'my-repo', base: 'fix-login' });
 
+    expect(name).toBe('my-repo/fix-login');
+    expect(shortName).toBe('fix-login');
+  });
+
+  it('appends random words to the base when the base is taken', () => {
+    const { name, shortName } = generateName(new Set(['my-repo/fix-login']), {
+      prefix: 'my-repo',
+      base: 'fix-login',
+    });
+
     expect(shortName).toMatch(/^fix-login-[a-z]+-[a-z]+$/);
-    expect(name).toBe(`my-repo-${shortName}`);
+    expect(name).toBe(`my-repo/${shortName}`);
   });
 
   it('uses a base without a prefix', () => {
     const { name, shortName } = generateName(new Set(), { base: 'fix-login' });
 
-    expect(name).toBe(shortName);
-    expect(name).toMatch(/^fix-login-[a-z]+-[a-z]+$/);
+    expect(name).toBe('fix-login');
+    expect(shortName).toBe('fix-login');
+  });
+
+  it('avoids collisions on a repeated base', () => {
+    const existing = new Set<string>();
+
+    for (let i = 0; i < 300; i += 1) {
+      const { name } = generateName(existing, { prefix: 'my-repo', base: 'fix-login' });
+
+      expect(existing.has(name)).toBe(false);
+      existing.add(name);
+    }
   });
 
   it('avoids collisions on the full prefixed name', () => {

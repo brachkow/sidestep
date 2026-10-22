@@ -60,11 +60,12 @@ afterEach(async () => {
 });
 
 describe('createInstance', () => {
-  it('creates a copy in the sidestep home named after the project plus two random words', async () => {
+  it('creates a copy in a project directory of the sidestep home named with two random words', async () => {
     const result = await createInstance(root, quiet);
 
-    expect(result.name).toMatch(new RegExp(`^${basename(root).toLowerCase()}-[a-z]+-[a-z]+$`));
-    expect(result.path).toBe(join(home, result.name));
+    expect(result.shortName).toMatch(/^[a-z]+-[a-z]+$/);
+    expect(result.name).toBe(`${basename(root).toLowerCase()}/${result.shortName}`);
+    expect(result.path).toBe(join(home, basename(root).toLowerCase(), result.shortName));
     expect(await fileExists(join(result.path, 'index.ts'))).toBe(true);
   });
 
@@ -79,7 +80,7 @@ describe('createInstance', () => {
     const second = await createInstance(root, quiet);
 
     expect(second.name).not.toBe(first.name);
-    expect(await readdir(home)).toHaveLength(2);
+    expect(await readdir(join(home, basename(root).toLowerCase()))).toHaveLength(2);
   });
 
   it('does not copy a stray project-level .sidestep directory', async () => {
@@ -195,13 +196,23 @@ describe('createInstance', () => {
     expect(await currentBranch(result.path)).toBe('fix-login');
   });
 
-  it('uses the normalized branch name in the copy name with a random postfix', async () => {
+  it('uses the normalized branch name as the copy name', async () => {
     await initGitRepo(root);
 
     const result = await createInstance(root, { ...quiet, branch: 'Fix Login' });
 
-    expect(result.shortName).toMatch(/^fix-login-[a-z]+-[a-z]+$/);
-    expect(result.name).toBe(`${basename(root).toLowerCase()}-${result.shortName}`);
+    expect(result.shortName).toBe('fix-login');
+    expect(result.name).toBe(`${basename(root).toLowerCase()}/fix-login`);
+  });
+
+  it('adds a random postfix when an instance for the branch already exists', async () => {
+    await initGitRepo(root);
+    const first = await createInstance(root, { ...quiet, branch: 'fix-login' });
+
+    const second = await createInstance(root, { ...quiet, branch: 'fix-login' });
+
+    expect(second.shortName).toMatch(/^fix-login-[a-z]+-[a-z]+$/);
+    expect(second.name).not.toBe(first.name);
   });
 
   it('checks out a branch named after the short name when no branch is given', async () => {
