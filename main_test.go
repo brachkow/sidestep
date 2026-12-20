@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"fmt"
 	"net"
 	"os"
 	"os/exec"
@@ -74,7 +75,7 @@ func (f fixture) run(t *testing.T, cwd string, env []string, args ...string) res
 	t.Helper()
 	command := exec.Command(binary, args...)
 	command.Dir = cwd
-	command.Env = append(os.Environ(), "SIDESTEP_HOME="+f.home, "HERDR_ENV=", "HERDR_SOCKET_PATH=", "HERDR_WORKSPACE_ID=")
+	command.Env = append(os.Environ(), "SIDESTEP_HOME="+f.home, "HERDR_ENV=", "HERDR_SOCKET_PATH=", "HERDR_WORKSPACE_ID=", "REX_BLOCK=")
 	command.Env = append(command.Env, env...)
 	var stdout, stderr strings.Builder
 	command.Stdout = &stdout
@@ -213,6 +214,86 @@ func TestCreateWarnsButSucceedsWhenHerdrIsUnreachable(t *testing.T) {
 
 	if r.code != 0 || !strings.Contains(r.stderr, "Could not open herdr workspace.") || !strings.HasPrefix(r.lastLine(), f.home) {
 		t.Errorf("code %d, stderr %s", r.code, r.stderr)
+	}
+}
+
+// fakeRex puts a rex script on PATH that logs each call's arguments as one line. `rex new` answers
+// with a session id and exits with newCode, `rex client ls` lists one app, and the app's
+// session.select action exits with selectCode.
+func fakeRex(t *testing.T, newCode, selectCode int) (pathEnv, logFile string) {
+	t.Helper()
+	dir := tempDir(t)
+	logFile = filepath.Join(dir, "calls")
+	script := fmt.Sprintf(`#!/bin/sh
+echo "$*" >> %q
+case "$1" in
+  new) echo '{"session_id":"session:new"}'; exit %d ;;
+  client) echo '{"clients":[{"client_id":"client:app"}]}' ;;
+  -C) exit %d ;;
+esac
+`, logFile, newCode, selectCode)
+	if err := os.WriteFile(filepath.Join(dir, "rex"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return "PATH=" + dir + string(os.PathListSeparator) + os.Getenv("PATH"), logFile
+}
+
+func rexCalls(t *testing.T, logFile string) []string {
+	t.Helper()
+	recorded, err := os.ReadFile(logFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Split(strings.TrimSpace(string(recorded)), "\n")
+}
+
+func TestCreateOpensARexSessionInTheInstanceAndSwitchesToIt(t *testing.T) {
+	f := newFixture(t)
+	pathEnv, logFile := fakeRex(t, 0, 0)
+
+	r := f.run(t, f.root, []string{pathEnv, "REX_BLOCK=block:1"}, "create", "Feature/Login")
+
+	want := []string{
+		"new demo-app/feature-login --cwd " + r.lastLine() + " --json",
+		"client ls -s block:1 --json",
+		"-C client:app do session.select session_id=session:new",
+	}
+	if got := rexCalls(t, logFile); r.code != 0 || strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("code %d, stderr %s\nrex calls %q\nwant %q", r.code, r.stderr, got, want)
+	}
+}
+
+func TestCreateSaysWhereTheRexSessionIsWhenTheAppDoesNotSwitch(t *testing.T) {
+	f := newFixture(t)
+	pathEnv, _ := fakeRex(t, 0, 1)
+
+	r := f.run(t, f.root, []string{pathEnv, "REX_BLOCK=block:1"}, "create", "login")
+
+	if r.code != 0 || !strings.Contains(r.stderr, "Opened Rex session demo-app/login, but Rex did not switch to it.") {
+		t.Errorf("code %d, stderr %s", r.code, r.stderr)
+	}
+}
+
+func TestCreateWarnsButSucceedsWhenRexFails(t *testing.T) {
+	f := newFixture(t)
+	pathEnv, _ := fakeRex(t, 1, 0)
+
+	r := f.run(t, f.root, []string{pathEnv, "REX_BLOCK=block:1"})
+
+	if r.code != 0 || !strings.Contains(r.stderr, "Could not open Rex session.") || !strings.HasPrefix(r.lastLine(), f.home) {
+		t.Errorf("code %d, stderr %s", r.code, r.stderr)
+	}
+}
+
+func TestCreatePrefersHerdrOverRex(t *testing.T) {
+	f := newFixture(t)
+	pathEnv, argsFile := fakeRex(t, 0, 0)
+
+	r := f.run(t, f.root, []string{pathEnv, "REX_BLOCK=block:1", "HERDR_ENV=1", "HERDR_SOCKET_PATH=" + filepath.Join(tempDir(t), "missing.sock")})
+
+	_, err := os.Stat(argsFile)
+	if r.code != 0 || !os.IsNotExist(err) {
+		t.Errorf("rex was called: code %d, stderr %s", r.code, r.stderr)
 	}
 }
 

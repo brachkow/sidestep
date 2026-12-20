@@ -96,6 +96,10 @@ If a step fails, sidestep keeps the instance and reports how many steps failed.
 
 Inside a [herdr](https://github.com/herdrdev/herdr) terminal, `create` opens a new herdr workspace for the instance instead of a shell. After `sidestep herdr install`, closing that workspace moves the instance to the Trash. An instance with uncommitted changes is kept, and herdr shows a notification about it.
 
+### Rex
+
+Inside a Rex terminal, `create` opens a new Rex session named after the instance (`<project>/<name>`), with its terminal in the instance directory, and switches the Rex app to it. Switching needs Remote Control turned on in Rex. Without it the session is still created, and sidestep says so. If the `rex` command fails, sidestep prints a warning and opens a shell as usual. Inside herdr, the herdr workspace wins. Closing the session does not remove the instance, so use `sidestep clean` or `sidestep remove`.
+
 ## Configuration
 
 | Variable | Default | Purpose |

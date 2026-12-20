@@ -55,24 +55,46 @@ func runCreate(cmd *cobra.Command, branch string, worktree bool) error {
 }
 
 // Inside herdr the instance gets its own workspace, linked so closing it prunes the instance.
-// Elsewhere an interactive run drops into a shell in the instance.
+// Inside Rex it gets its own session, and the app switches to it. Elsewhere an interactive run drops into a shell in the instance.
 func openInstance(cmd *cobra.Command, result sidestep.CreateResult) error {
-	if !sidestep.IsInsideHerdr() {
-		if isTerminal(cmd.OutOrStdout()) {
-			sidestep.OpenShell(result.Path)
-		}
+	if sidestep.IsInsideHerdr() {
+		return openHerdrWorkspace(cmd, result)
+	}
+	if sidestep.IsInsideRex() {
+		openRexSession(cmd, result)
 		return nil
 	}
+	openShellIfInteractive(cmd, result)
+	return nil
+}
+
+func openHerdrWorkspace(cmd *cobra.Command, result sidestep.CreateResult) error {
 	workspace, ok := sidestep.OpenHerdrWorkspace(result.ShortName, result.Path)
 	if !ok {
 		fmt.Fprintln(cmd.ErrOrStderr(), "Could not open herdr workspace.")
-		if isTerminal(cmd.OutOrStdout()) {
-			sidestep.OpenShell(result.Path)
-		}
+		openShellIfInteractive(cmd, result)
 		return nil
 	}
 	if workspace.WorkspaceID == "" {
 		return nil
 	}
 	return sidestep.LinkWorkspace(workspace.WorkspaceID, result.Name)
+}
+
+func openRexSession(cmd *cobra.Command, result sidestep.CreateResult) {
+	session, ok := sidestep.OpenRexSession(result.Name, result.Path)
+	if !ok {
+		fmt.Fprintln(cmd.ErrOrStderr(), "Could not open Rex session.")
+		openShellIfInteractive(cmd, result)
+		return
+	}
+	if !sidestep.FocusRexSession(session.ID) {
+		fmt.Fprintf(cmd.ErrOrStderr(), "Opened Rex session %s, but Rex did not switch to it. Rex apps refuse to switch sessions while Remote Control is off.\n", result.Name)
+	}
+}
+
+func openShellIfInteractive(cmd *cobra.Command, result sidestep.CreateResult) {
+	if isTerminal(cmd.OutOrStdout()) {
+		sidestep.OpenShell(result.Path)
+	}
 }
