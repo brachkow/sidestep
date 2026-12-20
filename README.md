@@ -4,14 +4,20 @@ A CLI that copies the current project into `~/.sidestep/<project>/<name>` so age
 
 ## Install
 
-Node 24+ and pnpm are required. From a checkout:
+sidestep is a single Go binary. With Go installed:
 
 ```sh
-pnpm install
-pnpm install:local
+go install github.com/brachkow/sidestep@latest
 ```
 
-This builds `dist/` and installs the `sidestep` command globally.
+From a checkout, with [mise](https://mise.jdx.dev) providing Go:
+
+```sh
+mise install
+mise run install
+```
+
+`go install` puts `sidestep` in `$GOBIN` (by default `~/go/bin`). `mise run install` puts it in `~/.local/bin`, or in `$SIDESTEP_INSTALL_DIR` when set.
 
 ## Usage
 
@@ -53,7 +59,7 @@ sidestep kebab-cases branch names and creates them from `main` or `master` when 
 
 ### What gets copied
 
-A copy skips dependency directories, `.sidestep` and common build outputs (`dist`, `build`, `.next`, `target`, `.venv` and others, see `src/ignore.ts`). To change that, add a `.sidestepignore` to the project root. It uses gitignore syntax and replaces the defaults instead of extending them.
+A copy skips dependency directories, `.sidestep` and common build outputs (`dist`, `build`, `.next`, `target`, `.venv` and others, see `internal/sidestep/ignore.go`). To change that, add a `.sidestepignore` to the project root. It uses gitignore syntax and replaces the defaults instead of extending them.
 
 ### Setup steps
 
@@ -90,6 +96,10 @@ If a step fails, sidestep keeps the instance and reports how many steps failed.
 
 Inside a [herdr](https://github.com/herdrdev/herdr) terminal, `create` opens a new herdr workspace for the instance instead of a shell. After `sidestep herdr install`, closing that workspace moves the instance to the Trash. An instance with uncommitted changes is kept, and herdr shows a notification about it.
 
+### Rex
+
+Inside a Rex terminal, `create` opens a new Rex session named after the instance (`<project>/<name>`), with its terminal in the instance directory, and switches the Rex app to it. Switching needs Remote Control turned on in Rex. Without it the session is still created, and sidestep says so. If the `rex` command fails, sidestep prints a warning and opens a shell as usual. Inside herdr, the herdr workspace wins. Closing the session does not remove the instance, so use `sidestep clean` or `sidestep remove`.
+
 ## Configuration
 
 | Variable | Default | Purpose |
@@ -99,11 +109,13 @@ Inside a [herdr](https://github.com/herdrdev/herdr) terminal, `create` opens a n
 ## Development
 
 ```sh
-pnpm dev list        # run the CLI from source
-pnpm test            # run tests
-pnpm typecheck
-pnpm build           # bundle into dist/
+mise run dev list    # run the CLI from source
+mise run test        # run tests
+mise run lint        # go vet and gofmt check
+mise run build       # build dist/sidestep
 ```
+
+The terminal UI uses [Charm](https://charm.land) libraries: fang and cobra for commands, Bubble Tea for `list -i`, huh for the `clean` checklist and Bubbles for the copy progress bar.
 
 ## License
 
