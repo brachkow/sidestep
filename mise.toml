@@ -1,3 +1,23 @@
 [tools]
-node = "24"
-pnpm = "latest"
+go = "1.27"
+
+[tasks.dev]
+description = "Run the CLI from source, e.g. mise run dev list"
+run = "go run ."
+
+[tasks.test]
+description = "Run all tests"
+run = "go test ./..."
+
+[tasks.lint]
+description = "Vet and check formatting"
+run = ["go vet ./...", "test -z \"$(gofmt -l .)\""]
+
+[tasks.build]
+description = "Build the binary into dist/"
+run = "go build -o dist/sidestep ."
+
+[tasks.install]
+description = "Install the sidestep binary from this checkout into ~/.local/bin (override with SIDESTEP_INSTALL_DIR)"
+# mise points GOBIN at its own Go install dir, which is off PATH outside mise and gone after a Go upgrade
+run = 'GOBIN="${SIDESTEP_INSTALL_DIR:-$HOME/.local/bin}" go install . && echo "Installed $(command -v sidestep || echo "${SIDESTEP_INSTALL_DIR:-$HOME/.local/bin}/sidestep")"'
